@@ -1,0 +1,167 @@
+// admin.js
+import {
+  db, auth, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot,
+  signInWithEmailAndPassword, signOut, onAuthStateChanged
+} from './firebase-config.js';
+
+const loginView = document.getElementById('login-view');
+const adminView = document.getElementById('admin-view');
+const btnLogout = document.getElementById('btn-logout');
+
+let localStaff = [];
+
+// Kawalan Akses Auth
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    loginView.classList.add('hidden');
+    adminView.classList.remove('hidden');
+    btnLogout.classList.remove('hidden');
+    listenStaff();
+  } else {
+    loginView.classList.remove('hidden');
+    adminView.classList.add('hidden');
+    btnLogout.classList.add('hidden');
+  }
+});
+
+// Log Masuk
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value;
+  const pass = document.getElementById('login-password').value;
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+    document.getElementById('login-error').textContent = '';
+  } catch (err) {
+    document.getElementById('login-error').textContent = 'Ralat log masuk: ' + err.message;
+  }
+});
+
+btnLogout.addEventListener('click', () => signOut(auth));
+
+// Dengar perubahan data pegawai secara real-time
+function listenStaff() {
+  onSnapshot(collection(db, 'kakitangan'), (snap) => {
+    localStaff = [];
+    const tbody = document.getElementById('admin-staff-tbody');
+    const select = document.getElementById('course-staff');
+    tbody.innerHTML = '';
+    select.innerHTML = '';
+
+    snap.forEach((d) => {
+      const s = { id: d.id, ...d.data() };
+      localStaff.push(s);
+      select.innerHTML += `<option value="${s.id}">${s.nama}</option>`;
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${s.id}</strong></td>
+        <td>${s.nama}</td>
+        <td>${s.jawatan}</td>
+        <td>${s.jabatan}</td>
+        <td><span class="hours-pill">${s.jam || 0}j</span></td>
+        <td style="display:flex; gap:0.4rem;">
+          <button class="secondary" style="padding:0.3rem 0.6rem; font-size:0.78rem;" onclick="window.editStaff('${s.id}')">Ubah</button>
+          <button class="del-btn" onclick="window.removeStaff('${s.id}')">Padam</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+// Isi borang untuk ubah nama / jawatan / jabatan
+window.editStaff = (id) => {
+  const s = localStaff.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('staff-id').value = s.id;
+  document.getElementById('staff-nama').value = s.nama;
+  document.getElementById('staff-jawatan').value = s.jawatan;
+  document.getElementById('staff-jabatan').value = s.jabatan;
+  document.getElementById('staff-jam').value = s.jam || 0;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+window.removeStaff = async (id) => {
+  if (!confirm(`Padam pegawai ${id}?`)) return;
+  await deleteDoc(doc(db, 'kakitangan', id));
+};
+
+// Simpan / Kemas Kini Pegawai
+document.getElementById('staff-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('staff-id').value.trim().toUpperCase().replace(/\s+/g, '_');
+  await setDoc(doc(db, 'kakitangan', id), {
+    nama: document.getElementById('staff-nama').value.trim(),
+    jawatan: document.getElementById('staff-jawatan').value.trim(),
+    jabatan: document.getElementById('staff-jabatan').value.trim(),
+    jam: Number(document.getElementById('staff-jam').value) || 0
+  }, { merge: true });
+  document.getElementById('staff-msg').textContent = `Maklumat ${id} berjaya disimpan ke Firebase!`;
+  e.target.reset();
+});
+
+// Tambah Kursus & Kemas Kini Jumlah Jam Pegawai
+document.getElementById('course-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const staffId = document.getElementById('course-staff').value;
+  const jam = Number(document.getElementById('course-jam').value) || 0;
+  await addDoc(collection(db, 'rekod_kursus'), {
+    staffId,
+    tajuk: document.getElementById('course-tajuk').value.trim(),
+    anjuran: document.getElementById('course-anjuran').value.trim(),
+    tarikh: document.getElementById('course-tarikh').value.trim(),
+    tempat: document.getElementById('course-tempat').value.trim(),
+    jam
+  });
+  const s = localStaff.find(x => x.id === staffId);
+  if (s) {
+    await updateDoc(doc(db, 'kakitangan', staffId), { jam: (s.jam || 0) + jam });
+  }
+  document.getElementById('course-msg').textContent = 'Rekod kursus berjaya ditambah!';
+  e.target.reset();
+});
+
+// Import Pukal Fail Excel terus ke Firestore
+document.getElementById('excel-upload').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (evt) => {
+    const wb = XLSX.read(evt.target.result, { type: 'binary' });
+    for (const sheetName of wb.SheetNames) {
+      if (sheetName.startsWith('Sheet')) continue;
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1 });
+      if (rows.length < 7) continue;
+
+      const id = sheetName.trim().toUpperCase().replace(/\s+/g, '_');
+      const nama = (rows[1] && rows[1][3]) ? String(rows[1][3]).trim() : id;
+      const jawatan = (rows[2] && rows[2][3]) ? String(rows[2][3]).trim() : '-';
+      const jabatan = (rows[3] && rows[3][3]) ? String(rows[3][3]).trim() : 'KHIDMAT PENGURUSAN';
+      let totalJam = 0;
+
+      for (let i = 6; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || !r[1]) continue;
+        const tajuk = String(r[1]).trim();
+        if (tajuk.toUpperCase() === 'JUMLAH JAM') {
+          totalJam = Number(r[9]) || totalJam;
+          break;
+        }
+        const jam = Number(r[9]) || 0;
+        totalJam += jam;
+        await addDoc(collection(db, 'rekod_kursus'), {
+          staffId: id,
+          tajuk,
+          anjuran: r[5] ? String(r[5]).trim() : '-',
+          tarikh: r[6] ? String(r[6]).trim() : '-',
+          tempat: r[7] ? String(r[7]).trim() : '-',
+          jam
+        });
+      }
+      await setDoc(doc(db, 'kakitangan', id), { nama, jawatan, jabatan, jam: totalJam });
+    }
+    alert('Semua data daripada fail Excel berjaya dimuat naik ke Firebase!');
+  };
+  reader.readAsBinaryString(file);
+});

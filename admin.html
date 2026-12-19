@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Admin | Sistem Latihan MPT</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { overflow-y: auto; }
+    .admin-wrap { max-width: 1200px; margin: 6rem auto 4rem; padding: 0 5%; position: relative; z-index: 2; }
+    .login-box { max-width: 420px; margin: 8rem auto; }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .status-msg { margin-top: 0.75rem; font-size: 0.85rem; color: var(--success); }
+    .err-msg { margin-top: 0.75rem; font-size: 0.85rem; color: #fda4af; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="brand">MPT <span>ADMIN PANEL</span></div>
+    <div class="nav-actions">
+      <a href="index.html" style="text-decoration:none;"><button class="secondary">← Paparan 3D</button></a>
+      <button id="btn-logout" class="secondary hidden">Log Keluar</button>
+    </div>
+    <div class="nav-actions">
+      <a href="admin.html" style="text-decoration:none;"><button class="secondary">🔐 Admin</button></a>
+    </div>
+  </nav>
+  
+
+  <!-- SKRIN LOG MASUK -->
+  <div id="login-view" class="login-box glass-card">
+    <h2 style="margin-bottom:0.4rem;">🔐 Log Masuk Admin</h2>
+    <p style="color:var(--muted); font-size:0.9rem; margin-bottom:1.2rem;">Akses khas pentadbir Jabatan Khidmat Pengurusan.</p>
+    <form id="login-form">
+      <div class="form-group">
+        <label>Emel Admin</label>
+        <input type="email" id="login-email" placeholder="admin@mpt.gov.my" required />
+      </div>
+      <div class="form-group">
+        <label>Kata Laluan</label>
+        <input type="password" id="login-password" required />
+      </div>
+      <button type="submit" style="width:100%; justify-content:center;">Log Masuk</button>
+      <div id="login-error" class="err-msg"></div>
+    </form>
+  </div>
+
+  <!-- DASHBOARD ADMIN -->
+  <div id="admin-view" class="admin-wrap hidden">
+    <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
+      <div>
+        <h2>Pengurusan Data Firebase (Live)</h2>
+        <p style="color:var(--muted); font-size:0.9rem;">Sebarang perubahan di sini akan terus dikemas kini di laman utama 3D.</p>
+      </div>
+      <div style="display:flex; gap:0.7rem; flex-wrap:wrap;">
+        <label class="file-btn" for="excel-upload">📂 Import Excel ke Firebase</label>
+        <input type="file" id="excel-upload" accept=".xlsx, .xls" hidden />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- BORANG TAMBAH / KEMAS KINI PEGAWAI -->
+      <div class="glass-card">
+        <h3 style="margin-bottom:1rem; color:var(--accent);">👤 Tambah / Ubah Maklumat Pegawai</h3>
+        <form id="staff-form">
+          <div class="form-group">
+            <label>ID Unik Pegawai (Cth: YDP, ASLINDA, INTAN)</label>
+            <input type="text" id="staff-id" placeholder="Tanpa ruang kosong" required />
+          </div>
+          <div class="form-group">
+            <label>Nama Penuh Pegawai</label>
+            <input type="text" id="staff-nama" required />
+          </div>
+          <div class="form-group">
+            <label>Jawatan / Gred</label>
+            <input type="text" id="staff-jawatan" required />
+          </div>
+          <div class="form-group">
+            <label>Jabatan / Bahagian</label>
+            <input type="text" id="staff-jabatan" required />
+          </div>
+          <div class="form-group">
+            <label>Jumlah Jam Terkumpul</label>
+            <input type="number" id="staff-jam" value="0" min="0" required />
+          </div>
+          <button type="submit" style="width:100%; justify-content:center;">Simpan / Kemas Kini Pegawai</button>
+          <div id="staff-msg" class="status-msg"></div>
+        </form>
+      </div>
+
+      <!-- BORANG TAMBAH KURSUS -->
+      <div class="glass-card">
+        <h3 style="margin-bottom:1rem; color:var(--accent);">📚 Tambah Rekod Kursus</h3>
+        <form id="course-form">
+          <div class="form-group">
+            <label>Pilih Pegawai</label>
+            <select id="course-staff" required></select>
+          </div>
+          <div class="form-group">
+            <label>Nama Kursus / Bengkel</label>
+            <input type="text" id="course-tajuk" required />
+          </div>
+          <div class="form-group">
+            <label>Anjuran</label>
+            <input type="text" id="course-anjuran" placeholder="MPT / SUK / INTAN" required />
+          </div>
+          <div class="form-group">
+            <label>Tarikh</label>
+            <input type="text" id="course-tarikh" placeholder="19.12.2026" required />
+          </div>
+          <div class="form-group">
+            <label>Tempat</label>
+            <input type="text" id="course-tempat" placeholder="Dewan Tun Razak / Online" required />
+          </div>
+          <div class="form-group">
+            <label>Jumlah Jam</label>
+            <input type="number" id="course-jam" min="1" value="3" required />
+          </div>
+          <button type="submit" style="width:100%; justify-content:center;">Tambah Kursus</button>
+          <div id="course-msg" class="status-msg"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- JADUAL SENARAI PEGAWAI -->
+    <div class="glass-card" style="overflow-x:auto; margin-bottom:1.5rem;">
+      <h3>Senarai Pegawai</h3>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Nama</th><th>Jawatan</th><th>Jabatan</th><th>Jam</th><th>Tindakan</th></tr>
+        </thead>
+        <tbody id="admin-staff-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

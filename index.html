@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Pengurusan Latihan 3D | Jabatan Khidmat Pengurusan MPT</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <canvas id="bg-canvas"></canvas>
+
+
+  <main id="scroll-container">
+    <section>
+      <div class="hero">
+        <span class="badge">Majlis Perbandaran Temerloh • Rekod Latihan 2026</span>
+        <h1>Sistem Pengurusan Kursus & Latihan Kakitangan</h1>
+        <p>Visualisasi ruang 3D dasar laut interaktif yang dipacu data sebenar Jabatan Khidmat Pengurusan. Klik mana-mana kristal 3D terapung atau muat naik fail <strong>KHIDMAT PENGURUSAN.xlsx</strong>.</p>
+        <div style="display:flex; gap:0.8rem; flex-wrap:wrap;">
+          <button onclick="document.getElementById('pengurusan').scrollIntoView({behavior:'smooth'})">Urus Rekod Kursus</button>
+          <button class="secondary" onclick="document.getElementById('direktori').scrollIntoView({behavior:'smooth'})">Lihat Prestasi Pegawai</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="glass-card">
+          <div class="kpi-value" id="kpi-staff">0</div>
+          <div class="kpi-label">Jumlah Pegawai / Kakitangan</div>
+        </div>
+        <div class="glass-card">
+          <div class="kpi-value" id="kpi-courses">0</div>
+          <div class="kpi-label">Jumlah Penyertaan Kursus</div>
+        </div>
+        <div class="glass-card">
+          <div class="kpi-value" id="kpi-hours">0 Jam</div>
+          <div class="kpi-label">Jumlah Jam Latihan Terkumpul</div>
+        </div>
+        <div class="glass-card">
+          <div class="kpi-value" id="kpi-target">100%</div>
+          <div class="kpi-label">Capai Sasaran Minima (42 Jam)</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="direktori">
+      <h2 class="section-title">Direktori & Prestasi Jam Latihan</h2>
+      <p class="section-sub">Klik pada kad pegawai atau objek kristal 3D untuk menapis rekod kursus mereka.</p>
+      <div class="staff-grid" id="staff-grid"></div>
+    </section>
+
+    <section id="pengurusan">
+      <h2 class="section-title">Panel Pengurusan Rekod Kursus</h2>
+      <p class="section-sub">Tambah rekod kursus baharu atau kemas kini senarai kehadiran kakitangan.</p>
+
+      <div class="workspace">
+        <div class="glass-card">
+          <h3 style="margin-bottom:1rem; color:var(--accent);">+ Tambah Kursus Baharu</h3>
+          <form id="course-form">
+            <div class="form-group">
+              <label>Nama Pegawai</label>
+              <select id="form-staff" required></select>
+            </div>
+            <div class="form-group">
+              <label>Nama Kursus / Bengkel / Taklimat</label>
+              <input type="text" id="form-tajuk" placeholder="Cth: Bengkel Pengurusan Sistem 3D" required />
+            </div>
+            <div class="form-group">
+              <label>Anjuran</label>
+              <input type="text" id="form-anjuran" placeholder="Cth: MPT / SUK / INTAN / KPKT" required />
+            </div>
+            <div class="form-group">
+              <label>Tarikh</label>
+              <input type="text" id="form-tarikh" placeholder="Cth: 15.12.2026" required />
+            </div>
+            <div class="form-group">
+              <label>Tempat</label>
+              <input type="text" id="form-tempat" placeholder="Cth: Dewan Tun Razak / Online" required />
+            </div>
+            <div class="form-group">
+              <label>Jumlah Jam</label>
+              <input type="number" id="form-jam" min="1" max="100" value="3" required />
+            </div>
+            <button type="submit" style="width:100%; justify-content:center;">Simpan Rekod</button>
+          </form>
+        </div>
+
+        <div class="glass-card" style="overflow-x:auto;">
+          <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+             <select id="filter-staff" style="max-width:240px;" onchange="renderTable()">
+             <option value="ALL">Semua Pegawai</option>
+            </select>
+
+            <select id="filter-month" style="max-width:160px;" onchange="renderTable()">
+            <option value="ALL">Semua Bulan</option>
+            <option value="01">Januari</option>
+            <option value="02">Februari</option>
+            <option value="03">Mac</option>
+            <option value="04">April</option>
+            <option value="05">Mei</option>
+            <option value="06">Jun</option>
+            <option value="07">Julai</option>
+            <option value="08">Ogos</option>
+            <option value="09">September</option>
+            <option value="10">Oktober</option>
+            <option value="11">November</option>
+            <option value="12">Disember</option>
+          </select>
+          
+            <button class="secondary" onclick="printStaffReport()">🖨️ Cetak / PDF</button>
+         </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Pegawai</th>
+                <th>Kursus / Bengkel</th>
+                <th>Anjuran</th>
+                <th>Tarikh</th>
+                <th>Jam</th>
+                <th>Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="course-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <!-- Fail Modular Projek -->
+  <script type="module" src="app.js"></script>
+  <script src="scene3d.js"></script>
+  <!-- TEMPLAT LAPORAN RASMI (HANYA MUNCUL BILA CETAK/PDF) -->
+<div id="print-report">
+  <div class="rpt-header">
+    <h2>REKOD KURSUS / LATIHAN KAKITANGAN</h2>
+    <p>MAJLIS PERBANDARAN TEMERLOH • TAHUN 2026</p>
+  </div>
+
+  <table class="rpt-meta">
+    <tr><td style="width:170px;"><strong>NAMA PEGAWAI</strong></td><td style="width:10px;">:</td><td id="rpt-nama">-</td></tr>
+    <tr><td><strong>JAWATAN / GRED</strong></td><td>:</td><td id="rpt-jawatan">-</td></tr>
+    <tr><td><strong>JABATAN / BAHAGIAN</strong></td><td>:</td><td id="rpt-jabatan">-</td></tr>
+    <tr><td><strong>TARIKH CETAKAN</strong></td><td>:</td><td id="rpt-tarikh">-</td></tr>
+  </table>
+
+  <table class="rpt-table">
+    <thead>
+      <tr>
+        <th style="width:36px;">BIL.</th>
+        <th>KURSUS / BENGKEL / CERAMAH / TAKLIMAT</th>
+        <th style="width:110px;">ANJURAN</th>
+        <th style="width:90px;">TARIKH</th>
+        <th style="width:130px;">TEMPAT</th>
+        <th style="width:60px;">JAM</th>
+      </tr>
+    </thead>
+    <tbody id="rpt-tbody"></tbody>
+  </table>
+
+  <div class="rpt-sign">
+    <div>
+      Disediakan oleh,<br><br><br>
+      _______________________________<br>
+      Tandatangan Pegawai
+    </div>
+    <div>
+      Disahkan oleh,<br><br><br>
+      _______________________________<br>
+      Ketua Jabatan / Penyelia
+    </div>
+  </div>
+</div>
+</body>
+</html>

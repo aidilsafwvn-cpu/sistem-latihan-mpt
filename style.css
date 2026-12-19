@@ -1,0 +1,261 @@
+:root {
+  --bg-dark: #070919;
+  --glass: rgba(16, 22, 48, 0.65);
+  --glass-border: rgba(110, 211, 255, 0.25);
+  --accent: #38bdf8;
+  --accent-2: #818cf8;
+  --success: #34d399;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg-dark);
+  color: var(--text);
+  overflow-x: hidden;
+}
+#bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+}
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 6%;
+  background: rgba(7, 9, 25, 0.7);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--glass-border);
+}
+.brand { font-weight: 700; letter-spacing: 0.5px; font-size: 1.05rem; }
+.brand span { color: var(--accent); }
+.nav-actions { display: flex; gap: 0.75rem; align-items: center; }
+
+button, .file-btn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #050816;
+  border: none;
+  padding: 0.6rem 1.1rem;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: transform 0.2s, opacity 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+button:hover, .file-btn:hover { transform: translateY(-2px); opacity: 0.92; }
+button.secondary {
+  background: var(--glass);
+  color: var(--text);
+  border: 1px solid var(--glass-border);
+}
+
+main { position: relative; z-index: 2; pointer-events: none; }
+section {
+  min-height: 100vh;
+  padding: 6rem 6% 4rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+/* Benarkan klik pada kad, butang, dan jadual sambil mengekalkan klik tembus ke kanvas 3D di ruang kosong */
+.hero, .kpi-grid, .staff-grid, .workspace, .section-title, .section-sub {
+  pointer-events: auto;
+}
+
+.hero { max-width: 780px; }
+.badge {
+  display: inline-block;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+h1 {
+  font-size: clamp(2.2rem, 5vw, 3.8rem);
+  line-height: 1.1;
+  margin-bottom: 1rem;
+  background: linear-gradient(to right, #ffffff, #7dd3fc);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero p { color: var(--muted); font-size: 1.1rem; line-height: 1.6; margin-bottom: 2rem; }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.glass-card {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px);
+  border-radius: 16px;
+  padding: 1.3rem;
+}
+.kpi-value { font-size: 2rem; font-weight: 700; color: var(--accent); }
+.kpi-label { font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem; }
+
+.section-title { font-size: 2rem; margin-bottom: 0.5rem; }
+.section-sub { color: var(--muted); margin-bottom: 2rem; }
+.staff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 1rem;
+}
+.staff-card {
+  cursor: pointer;
+  transition: transform 0.25s, border-color 0.25s;
+}
+.staff-card:hover, .staff-card.active {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+}
+.staff-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+.staff-name { font-weight: 700; font-size: 0.98rem; }
+.staff-role { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
+.hours-pill {
+  background: rgba(52, 211, 153, 0.15);
+  color: var(--success);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.progress-bar {
+  height: 6px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 999px;
+  margin-top: 0.9rem;
+  overflow: hidden;
+}
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--success)); }
+
+.workspace {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } }
+
+.form-group { margin-bottom: 0.85rem; }
+label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.3rem; }
+input, select {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background: rgba(9, 13, 34, 0.85);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.88rem; }
+th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+th { color: var(--accent); font-weight: 600; }
+.del-btn {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.4);
+  padding: 0.3rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+/* === GAYA LAPORAN CETAK / PDF RASMI === */
+#print-report {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+  #bg-canvas, nav, main, .admin-wrap, .login-box, button {
+    display: none !important;
+  }
+  #print-report {
+    display: block !important;
+    font-family: Arial, sans-serif;
+    color: #000;
+    width: 100%;
+  }
+  .rpt-header {
+    text-align: center;
+    border-bottom: 2px solid #000;
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+  }
+  .rpt-header h2 {
+    font-size: 14pt;
+    margin: 0 0 4px 0;
+    text-transform: uppercase;
+  }
+  .rpt-header p {
+    font-size: 10pt;
+    margin: 0;
+  }
+  .rpt-meta {
+    width: 100%;
+    margin-bottom: 14px;
+    font-size: 10pt;
+    border-collapse: collapse;
+  }
+  .rpt-meta td {
+    padding: 3px 6px;
+    border: none;
+    color: #000;
+  }
+  .rpt-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+  .rpt-table th, .rpt-table td {
+    border: 1px solid #000 !important;
+    padding: 6px 8px;
+    color: #000 !important;
+    text-align: left;
+    vertical-align: top;
+  }
+  .rpt-table th {
+    background: #e2e8f0 !important;
+    font-weight: bold;
+    text-align: center;
+  }
+  .rpt-total {
+    font-weight: bold;
+    text-align: right !important;
+  }
+  .rpt-sign {
+    margin-top: 32px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 9.5pt;
+  }
+  .rpt-sign div {
+    width: 45%;
+  }
+}
