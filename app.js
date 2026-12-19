@@ -191,3 +191,56 @@ window.printStaffReport = function () {
 
   window.print();
 };
+
+// 6. Hantar Borang Tambah Kursus dari End User ke Firebase
+const courseForm = document.getElementById('course-form');
+if (courseForm) {
+  courseForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const staffId = document.getElementById('form-staff').value;
+    const tajuk = document.getElementById('form-tajuk').value.trim();
+    const anjuran = document.getElementById('form-anjuran').value.trim();
+    const tarikh = document.getElementById('form-tarikh').value.trim();
+    const tempat = document.getElementById('form-tempat').value.trim();
+    const jam = Number(document.getElementById('form-jam').value) || 0;
+
+    if (!staffId) {
+      alert('Sila pilih nama pegawai terlebih dahulu.');
+      return;
+    }
+
+    const btn = courseForm.querySelector('button[type="submit"]');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+    }
+
+    try {
+      // Simpan rekod kursus baharu
+      await addDoc(collection(db, 'rekod_kursus'), {
+        staffId,
+        tajuk,
+        anjuran,
+        tarikh,
+        tempat,
+        jam
+      });
+
+      // Tambah jumlah jam pada profil pegawai secara automatik
+      await updateDoc(doc(db, 'kakitangan', staffId), {
+        jam: increment(jam)
+      });
+
+      alert('Rekod kursus berjaya disimpan ke sistem!');
+      courseForm.reset();
+    } catch (err) {
+      console.error(err);
+      alert('Gagal menyimpan rekod: ' + err.message);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Rekod';
+      }
+    }
+  });
+}
