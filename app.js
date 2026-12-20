@@ -1,4 +1,4 @@
-import { db, collection, onSnapshot } from './firebase-config.js';
+import { db, collection, doc, setDoc, addDoc, updateDoc, onSnapshot, increment } from './firebase-config.js';
 
 window.staffData = [];
 let coursesData = [];
@@ -18,7 +18,7 @@ onSnapshot(collection(db, 'rekod_kursus'), (snap) => {
   refreshUI();
 });
 
-// 3. Kemas kini KPI, Dropdown & Kad Pegawai
+// 3. Kemas kini KPI, Dropdown, Datalist & Kad Pegawai
 function refreshUI() {
   const list = window.staffData || [];
   const totalHours = list.reduce((acc, s) => acc + (Number(s.jam) || 0), 0);
@@ -34,7 +34,7 @@ function refreshUI() {
   if (kpiHours) kpiHours.textContent = totalHours + ' Jam';
   if (kpiTarget) kpiTarget.textContent = list.length ? Math.round((achieved / list.length) * 100) + '%' : '0%';
 
-  // Isi dropdown filter pegawai
+  // Isi dropdown filter pegawai (dalam jadual)
   const filterSelect = document.getElementById('filter-staff');
   if (filterSelect) {
     const prevVal = filterSelect.value || 'ALL';
@@ -45,6 +45,17 @@ function refreshUI() {
     if ([...filterSelect.options].some(o => o.value === prevVal)) {
       filterSelect.value = prevVal;
     }
+  }
+
+  // Isi senarai cadangan (datalist) untuk borang Tambah Kursus (#staff-list)
+  const staffList = document.getElementById('staff-list');
+  if (staffList) {
+    staffList.innerHTML = '';
+    list.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.nama || s.id;
+      staffList.appendChild(opt);
+    });
   }
 
   // Bina kad prestasi pegawai
@@ -140,7 +151,6 @@ window.printStaffReport = function () {
   tbody.innerHTML = '';
   let totalJam = 0;
 
-  // Tajuk maklumat pegawai
   if (selectedId === 'ALL') {
     document.getElementById('rpt-nama').textContent = 'SEMUA PEGAWAI (RINGKASAN JABATAN)';
     document.getElementById('rpt-jawatan').textContent = '-';
@@ -152,11 +162,9 @@ window.printStaffReport = function () {
     document.getElementById('rpt-jabatan').textContent = s ? s.jabatan : 'JABATAN KHIDMAT PENGURUSAN';
   }
 
-  // Label bulan pada tarikh cetakan
   const monthLabel = selectedMonth === 'ALL' ? 'SEMUA BULAN' : `BULAN ${MONTH_NAMES[selectedMonth]}`;
   document.getElementById('rpt-tarikh').textContent = `${new Date().toLocaleDateString('ms-MY')} (${monthLabel})`;
 
-  // Tapis rekod kursus ikut pegawai & bulan
   const rows = coursesData.filter(c => {
     const matchStaff = selectedId === 'ALL' || c.staffId === selectedId;
     const matchMonth = selectedMonth === 'ALL' || getMonthFromDate(c.tarikh) === selectedMonth;
@@ -192,20 +200,20 @@ window.printStaffReport = function () {
   window.print();
 };
 
-// 6. Hantar Borang Tambah Kursus dari End User ke Firebase
+// 6. Hantar Borang Tambah Kursus (Boleh taip nama sendiri atau pilih dari senarai)
 const courseForm = document.getElementById('course-form');
 if (courseForm) {
   courseForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const staffId = document.getElementById('form-staff').value;
+    const rawName = document.getElementById('form-staff').value.trim().toUpperCase();
     const tajuk = document.getElementById('form-tajuk').value.trim();
     const anjuran = document.getElementById('form-anjuran').value.trim();
     const tarikh = document.getElementById('form-tarikh').value.trim();
     const tempat = document.getElementById('form-tempat').value.trim();
     const jam = Number(document.getElementById('form-jam').value) || 0;
 
-    if (!staffId) {
-      alert('Sila pilih nama pegawai terlebih dahulu.');
+    if (!rawName) {
+      alert('Sila taip atau pilih nama pegawai terlebih dahulu.');
       return;
     }
 
@@ -216,7 +224,12 @@ if (courseForm) {
     }
 
     try {
-      // Simpan rekod kursus baharu
+      const existing = (window.staffData || []).find(
+        s => (s.nama || '').toUpperCase() === rawName || s.id.toUpperCase() === rawName
+      );
+
+      const staffId = existing ? existing.id : rawName.replace(/[^A-Z0-9]+/g, '_');
+
       await addDoc(collection(db, 'rekod_kursus'), {
         staffId,
         tajuk,
@@ -226,10 +239,18 @@ if (courseForm) {
         jam
       });
 
-      // Tambah jumlah jam pada profil pegawai secara automatik
-      await updateDoc(doc(db, 'kakitangan', staffId), {
-        jam: increment(jam)
-      });
+      if (existing) {
+        await updateDoc(doc(db, 'kakitangan', staffId), {
+          jam: increment(jam)
+        });
+      } else {
+        await setDoc(doc(db, 'kakitangan', staffId), {
+          nama: rawName,
+          jawatan: 'KAKITANGAN',
+          jabatan: 'KHIDMAT PENGURUSAN',
+          jam: jam
+        });
+      }
 
       alert('Rekod kursus berjaya disimpan ke sistem!');
       courseForm.reset();

@@ -59,7 +59,15 @@
           <form id="course-form">
             <div class="form-group">
               <label>Nama Pegawai</label>
-              <select id="form-staff" required></select>
+              <input 
+                type="text" 
+                id="form-staff" 
+                list="staff-list" 
+                placeholder="Taip nama penuh atau pilih dari senarai..." 
+                autocomplete="off" 
+                required 
+              />
+              <datalist id="staff-list"></datalist>
             </div>
             <div class="form-group">
               <label>Nama Kursus / Bengkel / Taklimat</label>
