@@ -17,6 +17,8 @@ onAuthStateChanged(auth, (user) => {
     adminView.classList.remove('hidden');
     btnLogout.classList.remove('hidden');
     listenStaff();
+    listenJabatan();
+    listenAnjuran();
   } else {
     loginView.classList.remove('hidden');
     adminView.classList.add('hidden');
@@ -39,45 +41,136 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 
 btnLogout.addEventListener('click', () => signOut(auth));
 
-// Dengar perubahan data pegawai secara real-time
+// 1. Dengar perubahan data pegawai secara real-time (Susunan A-Z)
 function listenStaff() {
   onSnapshot(collection(db, 'kakitangan'), (snap) => {
-    localStaff = [];
+    localStaff = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nama || a.id).localeCompare(b.nama || b.id, 'ms'));
+
     const tbody = document.getElementById('admin-staff-tbody');
     const select = document.getElementById('course-staff');
-    tbody.innerHTML = '';
-    select.innerHTML = '';
+    if (tbody) tbody.innerHTML = '';
+    if (select) select.innerHTML = '';
 
-    snap.forEach((d) => {
-      const s = { id: d.id, ...d.data() };
-      localStaff.push(s);
-      select.innerHTML += `<option value="${s.id}">${s.nama}</option>`;
+    localStaff.forEach((s) => {
+      if (select) {
+        select.innerHTML += `<option value="${s.id}">${s.nama} ${s.ic ? '[' + s.ic + ']' : ''}</option>`;
+      }
 
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><strong>${s.id}</strong></td>
-        <td>${s.nama}</td>
-        <td>${s.jawatan}</td>
-        <td>${s.jabatan}</td>
-        <td><span class="hours-pill">${s.jam || 0}j</span></td>
-        <td style="display:flex; gap:0.4rem;">
-          <button class="secondary" style="padding:0.3rem 0.6rem; font-size:0.78rem;" onclick="window.editStaff('${s.id}')">Ubah</button>
-          <button class="del-btn" onclick="window.removeStaff('${s.id}')">Padam</button>
-        </td>
-      `;
-      tbody.appendChild(tr);
+      if (tbody) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${s.id}</strong></td>
+          <td>${s.nama || '-'}<br><small style="color:var(--muted);">${s.ic || ''}</small></td>
+          <td>${s.jawatan || '-'}</td>
+          <td>${s.jabatan || '-'}</td>
+          <td><span class="hours-pill">${s.jam || 0}j</span></td>
+          <td style="display:flex; gap:0.4rem;">
+            <button class="secondary" style="padding:0.3rem 0.6rem; font-size:0.78rem;" onclick="window.editStaff('${s.id}')">Ubah</button>
+            <button class="del-btn" onclick="window.removeStaff('${s.id}')">Padam</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
     });
   });
 }
 
-// Isi borang untuk ubah nama / jawatan / jabatan
+// 2. Dengar & Urus Senarai Jabatan (untuk dropdown index.html)
+function listenJabatan() {
+  const listEl = document.getElementById('admin-jabatan-list');
+  if (!listEl) return;
+
+  onSnapshot(collection(db, 'senarai_jabatan'), (snap) => {
+    const items = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nama || '').localeCompare(b.nama || '', 'ms'));
+
+    listEl.innerHTML = '';
+    if (items.length === 0) {
+      listEl.innerHTML = '<li style="color:var(--muted);">Belum ada jabatan ditambah.</li>';
+      return;
+    }
+
+    items.forEach(item => {
+      const li = document.createElement('li');
+      li.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid var(--border);';
+      li.innerHTML = `
+        <span>${item.nama}</span>
+        <button class="del-btn" style="padding:0.2rem 0.5rem; font-size:0.75rem;" onclick="window.removeJabatan('${item.id}')">Padam</button>
+      `;
+      listEl.appendChild(li);
+    });
+  });
+}
+
+window.removeJabatan = async (id) => {
+  if (!confirm('Padam nama jabatan ini dari dropdown?')) return;
+  await deleteDoc(doc(db, 'senarai_jabatan', id));
+};
+
+document.getElementById('form-add-jabatan')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('new-jabatan-name');
+  const nama = input.value.trim().toUpperCase();
+  if (!nama) return;
+  await addDoc(collection(db, 'senarai_jabatan'), { nama });
+  input.value = '';
+});
+
+// 3. Dengar & Urus Senarai Anjuran (untuk dropdown index.html)
+function listenAnjuran() {
+  const listEl = document.getElementById('admin-anjuran-list');
+  if (!listEl) return;
+
+  onSnapshot(collection(db, 'senarai_anjuran'), (snap) => {
+    const items = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nama || '').localeCompare(b.nama || '', 'ms'));
+
+    listEl.innerHTML = '';
+    if (items.length === 0) {
+      listEl.innerHTML = '<li style="color:var(--muted);">Belum ada penganjur ditambah.</li>';
+      return;
+    }
+
+    items.forEach(item => {
+      const li = document.createElement('li');
+      li.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid var(--border);';
+      li.innerHTML = `
+        <span>${item.nama}</span>
+        <button class="del-btn" style="padding:0.2rem 0.5rem; font-size:0.75rem;" onclick="window.removeAnjuran('${item.id}')">Padam</button>
+      `;
+      listEl.appendChild(li);
+    });
+  });
+}
+
+window.removeAnjuran = async (id) => {
+  if (!confirm('Padam nama penganjur ini dari dropdown?')) return;
+  await deleteDoc(doc(db, 'senarai_anjuran', id));
+};
+
+document.getElementById('form-add-anjuran')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('new-anjuran-name');
+  const nama = input.value.trim().toUpperCase();
+  if (!nama) return;
+  await addDoc(collection(db, 'senarai_anjuran'), { nama });
+  input.value = '';
+});
+
+// Isi borang untuk ubah nama / IC / jawatan / jabatan
 window.editStaff = (id) => {
   const s = localStaff.find(x => x.id === id);
   if (!s) return;
   document.getElementById('staff-id').value = s.id;
-  document.getElementById('staff-nama').value = s.nama;
-  document.getElementById('staff-jawatan').value = s.jawatan;
-  document.getElementById('staff-jabatan').value = s.jabatan;
+  document.getElementById('staff-nama').value = s.nama || '';
+  const icEl = document.getElementById('staff-ic');
+  if (icEl) icEl.value = s.ic || '';
+  document.getElementById('staff-jawatan').value = s.jawatan || '';
+  document.getElementById('staff-jabatan').value = s.jabatan || '';
   document.getElementById('staff-jam').value = s.jam || 0;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -91,12 +184,16 @@ window.removeStaff = async (id) => {
 document.getElementById('staff-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const id = document.getElementById('staff-id').value.trim().toUpperCase().replace(/\s+/g, '_');
-  await setDoc(doc(db, 'kakitangan', id), {
-    nama: document.getElementById('staff-nama').value.trim(),
-    jawatan: document.getElementById('staff-jawatan').value.trim(),
-    jabatan: document.getElementById('staff-jabatan').value.trim(),
+  const icEl = document.getElementById('staff-ic');
+  const data = {
+    nama: document.getElementById('staff-nama').value.trim().toUpperCase(),
+    jawatan: document.getElementById('staff-jawatan').value.trim().toUpperCase(),
+    jabatan: document.getElementById('staff-jabatan').value.trim().toUpperCase(),
     jam: Number(document.getElementById('staff-jam').value) || 0
-  }, { merge: true });
+  };
+  if (icEl) data.ic = icEl.value.trim();
+
+  await setDoc(doc(db, 'kakitangan', id), data, { merge: true });
   document.getElementById('staff-msg').textContent = `Maklumat ${id} berjaya disimpan ke Firebase!`;
   e.target.reset();
 });
@@ -123,7 +220,7 @@ document.getElementById('course-form').addEventListener('submit', async (e) => {
 });
 
 // Import Pukal Fail Excel terus ke Firestore
-document.getElementById('excel-upload').addEventListener('change', (e) => {
+document.getElementById('excel-upload')?.addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
@@ -159,7 +256,7 @@ document.getElementById('excel-upload').addEventListener('change', (e) => {
           jam
         });
       }
-      await setDoc(doc(db, 'kakitangan', id), { nama, jawatan, jabatan, jam: totalJam });
+      await setDoc(doc(db, 'kakitangan', id), { nama, jawatan, jabatan, jam: totalJam }, { merge: true });
     }
     alert('Semua data daripada fail Excel berjaya dimuat naik ke Firebase!');
   };

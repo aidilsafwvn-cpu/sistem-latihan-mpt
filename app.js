@@ -2,23 +2,74 @@ import { db, collection, doc, setDoc, addDoc, updateDoc, onSnapshot, increment }
 
 window.staffData = [];
 let coursesData = [];
+let jabatanList = [];
+let anjuranList = [];
 
-// 1. Tarik data kakitangan secara real-time dari Firebase
+// 1. Tarik data kakitangan (Sorting A-Z)
 onSnapshot(collection(db, 'kakitangan'), (snap) => {
-  window.staffData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  window.staffData = snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.nama || a.id).localeCompare(b.nama || b.id, 'ms'));
   refreshUI();
   if (typeof window.rebuildStaff3DNodes === 'function') {
     window.rebuildStaff3DNodes(window.staffData);
   }
 });
 
-// 2. Tarik data rekod kursus secara real-time dari Firebase
+// 2. Tarik data rekod kursus
 onSnapshot(collection(db, 'rekod_kursus'), (snap) => {
   coursesData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   refreshUI();
 });
 
-// 3. Kemas kini KPI, Dropdown, Datalist & Kad Pegawai
+// 3. Tarik senarai Jabatan dari Firebase (diurus melalui Panel Admin)
+onSnapshot(collection(db, 'senarai_jabatan'), (snap) => {
+  jabatanList = snap.docs
+    .map(d => d.data().nama)
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, 'ms'));
+  const sel = document.getElementById('form-jabatan');
+  if (sel) {
+    sel.innerHTML = '<option value="">-- Pilih Nama Jabatan --</option>';
+    jabatanList.forEach(j => sel.innerHTML += `<option value="${j}">${j}</option>`);
+  }
+});
+
+// 4. Tarik senarai Anjuran dari Firebase (diurus melalui Panel Admin)
+onSnapshot(collection(db, 'senarai_anjuran'), (snap) => {
+  anjuranList = snap.docs
+    .map(d => d.data().nama)
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, 'ms'));
+  const sel = document.getElementById('form-anjuran');
+  if (sel) {
+    sel.innerHTML = '<option value="">-- Pilih Penganjur --</option>';
+    anjuranList.forEach(a => sel.innerHTML += `<option value="${a}">${a}</option>`);
+  }
+});
+
+// Helper: Tukar format YYYY-MM-DD (input date) <-> DD.MM.YYYY (simpanan)
+function formatToDisplayDate(isoDate) {
+  if (!isoDate) return '';
+  const [y, m, d] = isoDate.split('-');
+  return (y && m && d) ? `${d}.${m}.${y}` : isoDate;
+}
+
+function parseSortableDate(tarikhStr) {
+  if (!tarikhStr) return 0;
+  // Sokong format YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(tarikhStr)) {
+    return new Date(tarikhStr).getTime();
+  }
+  // Sokong format DD.MM.YYYY atau 08-10.10.2026
+  const match = String(tarikhStr).match(/(\d{2})\.(\d{2})\.(\d{4})/);
+  if (match) {
+    return new Date(`${match[3]}-${match[2]}-${match[1]}`).getTime();
+  }
+  return 0;
+}
+
+// 5. Kemas kini KPI, Datalist (A-Z + IC), Dropdown & Kad
 function refreshUI() {
   const list = window.staffData || [];
   const totalHours = list.reduce((acc, s) => acc + (Number(s.jam) || 0), 0);
@@ -34,31 +85,30 @@ function refreshUI() {
   if (kpiHours) kpiHours.textContent = totalHours + ' Jam';
   if (kpiTarget) kpiTarget.textContent = list.length ? Math.round((achieved / list.length) * 100) + '%' : '0%';
 
-  // Isi dropdown filter pegawai (dalam jadual)
+  // Dropdown filter pegawai (A-Z)
   const filterSelect = document.getElementById('filter-staff');
   if (filterSelect) {
     const prevVal = filterSelect.value || 'ALL';
     filterSelect.innerHTML = `<option value="ALL">Semua Pegawai (${list.length} Orang)</option>`;
     list.forEach(s => {
-      filterSelect.innerHTML += `<option value="${s.id}">${s.nama} (${s.jam || 0} Jam)</option>`;
+      filterSelect.innerHTML += `<option value="${s.id}">${s.nama} ${s.ic ? `[${s.ic}]` : ''} (${s.jam || 0} Jam)</option>`;
     });
-    if ([...filterSelect.options].some(o => o.value === prevVal)) {
-      filterSelect.value = prevVal;
-    }
+    if ([...filterSelect.options].some(o => o.value === prevVal)) filterSelect.value = prevVal;
   }
 
-  // Isi senarai cadangan (datalist) untuk borang Tambah Kursus (#staff-list)
+  // Datalist Nama Pegawai (A-Z & menyokong carian No. IC)
   const staffList = document.getElementById('staff-list');
   if (staffList) {
     staffList.innerHTML = '';
     list.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.nama || s.id;
+      if (s.ic) opt.label = `No. IC: ${s.ic}`;
       staffList.appendChild(opt);
     });
   }
 
-  // Bina kad prestasi pegawai
+  // Kad prestasi pegawai (A-Z)
   const grid = document.getElementById('staff-grid');
   if (grid) {
     grid.innerHTML = '';
@@ -71,7 +121,7 @@ function refreshUI() {
         <div class="staff-header">
           <div>
             <div class="staff-name">${s.nama}</div>
-            <div class="staff-role">${s.jawatan || '-'}</div>
+            <div class="staff-role">${s.jawatan || '-'} ${s.ic ? '• ' + s.ic : ''}</div>
           </div>
           <span class="hours-pill">${jam} Jam</span>
         </div>
@@ -90,45 +140,73 @@ function refreshUI() {
   window.renderTable();
 }
 
-// Helper: Ambil kod bulan ('01'-'12') daripada format tarikh seperti "14.01.2026" atau "08-10.10.2026"
-function getMonthFromDate(tarikhStr) {
-  if (!tarikhStr) return '';
-  const match = String(tarikhStr).match(/\.(\d{2})\.\d{4}/);
-  return match ? match[1] : '';
-}
-
-const MONTH_NAMES = {
-  '01': 'JANUARI', '02': 'FEBRUARI', '03': 'MAC', '04': 'APRIL',
-  '05': 'MEI', '06': 'JUN', '07': 'JULAI', '08': 'OGOS',
-  '09': 'SEPTEMBER', '10': 'OKTOBER', '11': 'NOVEMBER', '12': 'DISEMBER'
+// Fungsi Carian Pantas Nama / No. IC
+window.handleQuickSearch = function (keyword) {
+  window.quickSearchTerm = (keyword || '').trim().toUpperCase();
+  window.renderTable();
 };
 
-// 4. Papar Jadual Rekod Kursus (Tapis Pegawai + Bulan)
+// 6. Papar Jadual Rekod Kursus (Sorting Nama A-Z & Turutan Tarikh)
 window.renderTable = function () {
   const filterEl = document.getElementById('filter-staff');
-  const monthEl = document.getElementById('filter-month');
+  const monthEl = document.getElementById('filter-month-picker'); // YYYY-MM
+  const dateEl = document.getElementById('filter-date-picker');   // YYYY-MM-DD
   const tbody = document.getElementById('course-tbody');
-  if (!filterEl || !tbody) return;
+  if (!tbody) return;
 
-  const selectedStaff = filterEl.value;
-  const selectedMonth = monthEl ? monthEl.value : 'ALL';
-  tbody.innerHTML = '';
+  const selectedStaff = filterEl ? filterEl.value : 'ALL';
+  const selectedMonth = monthEl ? monthEl.value : '';
+  const selectedDate = dateEl ? dateEl.value : '';
+  const q = window.quickSearchTerm || '';
 
-  const filtered = coursesData.filter(c => {
+  const staffMap = {};
+  (window.staffData || []).forEach(s => { staffMap[s.id] = s; });
+
+  let filtered = coursesData.filter(c => {
+    const s = staffMap[c.staffId] || {};
+    const namaPegawai = (s.nama || c.staffId || '').toUpperCase();
+    const icPegawai = (s.ic || c.ic || '').toUpperCase();
+
     const matchStaff = selectedStaff === 'ALL' || c.staffId === selectedStaff;
-    const matchMonth = selectedMonth === 'ALL' || getMonthFromDate(c.tarikh) === selectedMonth;
-    return matchStaff && matchMonth;
+    const matchSearch = !q || namaPegawai.includes(q) || icPegawai.includes(q);
+
+    // Tapis bulan/tahun (YYYY-MM)
+    let matchMonth = true;
+    if (selectedMonth) {
+      const [y, m] = selectedMonth.split('-');
+      matchMonth = String(c.tarikh || '').includes(`.${m}.${y}`) || String(c.tarikh || '').startsWith(selectedMonth);
+    }
+
+    // Tapis tarikh spesifik (YYYY-MM-DD)
+    let matchDate = true;
+    if (selectedDate) {
+      const disp = formatToDisplayDate(selectedDate);
+      matchDate = String(c.tarikh || '').includes(disp) || c.tarikh === selectedDate;
+    }
+
+    return matchStaff && matchSearch && matchMonth && matchDate;
   });
 
+  // Sorting: Nama Pegawai (A-Z), kemudian Turutan Tarikh (lama ke baharu)
+  filtered.sort((a, b) => {
+    const namaA = (staffMap[a.staffId]?.nama || a.staffId || '');
+    const namaB = (staffMap[b.staffId]?.nama || b.staffId || '');
+    const cmpName = namaA.localeCompare(namaB, 'ms');
+    if (cmpName !== 0) return cmpName;
+    return parseSortableDate(a.tarikh) - parseSortableDate(b.tarikh);
+  });
+
+  tbody.innerHTML = '';
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">Tiada rekod kursus untuk pilihan ini.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">Tiada rekod kursus ditemui untuk pilihan ini.</td></tr>';
     return;
   }
 
   filtered.forEach(c => {
+    const namaPapar = staffMap[c.staffId]?.nama || c.staffId || '-';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><strong>${c.staffId || '-'}</strong></td>
+      <td><strong>${namaPapar}</strong></td>
       <td>${c.tajuk || '-'}</td>
       <td>${c.anjuran || '-'}</td>
       <td>${c.tarikh || '-'}</td>
@@ -138,116 +216,53 @@ window.renderTable = function () {
   });
 };
 
-// 5. Fungsi Jana Laporan Rasmi (Tapis Pegawai + Bulan)
-window.printStaffReport = function () {
-  const filterEl = document.getElementById('filter-staff');
-  const monthEl = document.getElementById('filter-month');
-  const selectedId = filterEl ? filterEl.value : 'ALL';
-  const selectedMonth = monthEl ? monthEl.value : 'ALL';
-  const listStaff = window.staffData || [];
-  const tbody = document.getElementById('rpt-tbody');
-  if (!tbody) return;
-
-  tbody.innerHTML = '';
-  let totalJam = 0;
-
-  if (selectedId === 'ALL') {
-    document.getElementById('rpt-nama').textContent = 'SEMUA PEGAWAI (RINGKASAN JABATAN)';
-    document.getElementById('rpt-jawatan').textContent = '-';
-    document.getElementById('rpt-jabatan').textContent = 'JABATAN KHIDMAT PENGURUSAN';
-  } else {
-    const s = listStaff.find(x => x.id === selectedId);
-    document.getElementById('rpt-nama').textContent = s ? s.nama : selectedId;
-    document.getElementById('rpt-jawatan').textContent = s ? s.jawatan : '-';
-    document.getElementById('rpt-jabatan').textContent = s ? s.jabatan : 'JABATAN KHIDMAT PENGURUSAN';
-  }
-
-  const monthLabel = selectedMonth === 'ALL' ? 'SEMUA BULAN' : `BULAN ${MONTH_NAMES[selectedMonth]}`;
-  document.getElementById('rpt-tarikh').textContent = `${new Date().toLocaleDateString('ms-MY')} (${monthLabel})`;
-
-  const rows = coursesData.filter(c => {
-    const matchStaff = selectedId === 'ALL' || c.staffId === selectedId;
-    const matchMonth = selectedMonth === 'ALL' || getMonthFromDate(c.tarikh) === selectedMonth;
-    return matchStaff && matchMonth;
-  });
-
-  if (rows.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Tiada rekod kursus ditemui untuk bulan ini.</td></tr>';
-  } else {
-    rows.forEach((c, i) => {
-      const jam = Number(c.jam) || 0;
-      totalJam += jam;
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td style="text-align:center;">${i + 1}</td>
-        <td>${c.tajuk || '-'}</td>
-        <td>${c.anjuran || '-'}</td>
-        <td style="text-align:center;">${c.tarikh || '-'}</td>
-        <td>${c.tempat || '-'}</td>
-        <td style="text-align:center;">${jam}</td>
-      `;
-      tbody.appendChild(tr);
-    });
-  }
-
-  const totalRow = document.createElement('tr');
-  totalRow.innerHTML = `
-    <td colspan="5" class="rpt-total">JUMLAH JAM TERKUMPUL (${monthLabel})</td>
-    <td style="text-align:center; font-weight:bold;">${totalJam}</td>
-  `;
-  tbody.appendChild(totalRow);
-
-  window.print();
-};
-
-// 6. Hantar Borang Tambah Kursus (Boleh taip nama sendiri atau pilih dari senarai)
+// 7. Hantar Borang Tambah Kursus
 const courseForm = document.getElementById('course-form');
 if (courseForm) {
   courseForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const rawName = document.getElementById('form-staff').value.trim().toUpperCase();
+    const rawInput = document.getElementById('form-staff').value.trim().toUpperCase();
+    const ic = document.getElementById('form-ic').value.trim();
+    const jabatan = document.getElementById('form-jabatan').value;
     const tajuk = document.getElementById('form-tajuk').value.trim();
-    const anjuran = document.getElementById('form-anjuran').value.trim();
-    const tarikh = document.getElementById('form-tarikh').value.trim();
+    const anjuran = document.getElementById('form-anjuran').value;
+    const isoDate = document.getElementById('form-tarikh').value;
+    const tarikh = formatToDisplayDate(isoDate);
     const tempat = document.getElementById('form-tempat').value.trim();
     const jam = Number(document.getElementById('form-jam').value) || 0;
 
-    if (!rawName) {
-      alert('Sila taip atau pilih nama pegawai terlebih dahulu.');
+    if (!rawInput) {
+      alert('Sila taip atau pilih nama pegawai.');
       return;
     }
 
     const btn = courseForm.querySelector('button[type="submit"]');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Menyimpan...';
-    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
 
     try {
       const existing = (window.staffData || []).find(
-        s => (s.nama || '').toUpperCase() === rawName || s.id.toUpperCase() === rawName
+        s => (s.nama || '').toUpperCase() === rawInput ||
+             s.id.toUpperCase() === rawInput ||
+             (s.ic && s.ic === rawInput)
       );
 
-      const staffId = existing ? existing.id : rawName.replace(/[^A-Z0-9]+/g, '_');
+      const staffId = existing ? existing.id : rawInput.replace(/[^A-Z0-9]+/g, '_');
 
       await addDoc(collection(db, 'rekod_kursus'), {
-        staffId,
-        tajuk,
-        anjuran,
-        tarikh,
-        tempat,
-        jam
+        staffId, ic: ic || (existing?.ic || ''), jabatan, tajuk, anjuran, tarikh, tempat, jam
       });
 
       if (existing) {
-        await updateDoc(doc(db, 'kakitangan', staffId), {
-          jam: increment(jam)
-        });
+        const updatePayload = { jam: increment(jam) };
+        if (ic && !existing.ic) updatePayload.ic = ic;
+        if (jabatan) updatePayload.jabatan = jabatan;
+        await updateDoc(doc(db, 'kakitangan', staffId), updatePayload);
       } else {
         await setDoc(doc(db, 'kakitangan', staffId), {
-          nama: rawName,
+          nama: rawInput,
+          ic: ic || '',
           jawatan: 'KAKITANGAN',
-          jabatan: 'KHIDMAT PENGURUSAN',
+          jabatan: jabatan || 'KHIDMAT PENGURUSAN',
           jam: jam
         });
       }
@@ -258,10 +273,7 @@ if (courseForm) {
       console.error(err);
       alert('Gagal menyimpan rekod: ' + err.message);
     } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Simpan Rekod';
-      }
+      if (btn) { btn.disabled = false; btn.textContent = 'Simpan Rekod Kursus'; }
     }
   });
 }
