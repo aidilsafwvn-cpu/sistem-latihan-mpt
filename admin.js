@@ -65,10 +65,12 @@ function listenStaff() {
           <td>${s.nama || '-'}<br><small style="color:var(--muted);">${s.ic || ''}</small></td>
           <td>${s.jawatan || '-'}</td>
           <td>${s.jabatan || '-'}</td>
-          <td><span class="hours-pill">${s.jam || 0}j</span></td>
-          <td style="display:flex; gap:0.4rem;">
-            <button class="secondary" style="padding:0.3rem 0.6rem; font-size:0.78rem;" onclick="window.editStaff('${s.id}')">Ubah</button>
-            <button class="del-btn" onclick="window.removeStaff('${s.id}')">Padam</button>
+          <td style="text-align:center;"><span class="hours-pill">${s.jam || 0}j</span></td>
+          <td>
+            <div class="action-cell">
+              <button type="button" class="secondary" style="padding:0.35rem 0.75rem; font-size:0.85rem;" onclick="window.editStaff('${s.id}')">Ubah</button>
+              <button type="button" class="del-btn" onclick="window.removeStaff('${s.id}')">Padam</button>
+            </div>
           </td>
         `;
         tbody.appendChild(tr);

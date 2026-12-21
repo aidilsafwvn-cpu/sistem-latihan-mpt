@@ -303,5 +303,24 @@
     renderer.render(scene, camera);
   }
 
+  // Tukar warna tema 3D secara masa nyata
+  window.setScene3DTheme = function (isDark) {
+    if (isDark) {
+      topFogColor.setHex(0x0b1120);
+      bottomFogColor.setHex(0x0f172a);
+      seabedMat.color.setHex(0x1e293b);
+      waterMat.color.setHex(0x0ea5e9);
+      hemiLight.intensity = 0.7;
+    } else {
+      topFogColor.setHex(0xf4f7fb);
+      bottomFogColor.setHex(0xe0f2fe);
+      seabedMat.color.setHex(0xe2e8f0);
+      waterMat.color.setHex(0xbae6fd);
+      hemiLight.intensity = 1.3;
+    }
+    scene.background.copy(topFogColor);
+    scene.fog.color.copy(topFogColor);
+  };
+
   animate();
 })();

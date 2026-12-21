@@ -7,27 +7,58 @@
   <link rel="stylesheet" href="style.css" />
   <style>
     body { overflow-y: auto; }
-    .admin-wrap { max-width: 1200px; margin: 6rem auto 4rem; padding: 0 5%; position: relative; z-index: 2; }
-    .login-box { max-width: 420px; margin: 8rem auto; }
+    .admin-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1rem 5%;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+    }
+    .admin-brand { font-weight: 800; color: var(--text); letter-spacing: 0.5px; }
+    .admin-wrap { max-width: 1200px; margin: 2rem auto 4rem; padding: 0 5%; position: relative; z-index: 2; }
+    .login-box { max-width: 420px; margin: 6rem auto; }
     .hidden { display: none !important; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; align-items: stretch; }
     @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .admin-card { display: flex; flex-direction: column; height: 100%; }
+    .admin-form { display: flex; flex-direction: column; flex: 1; }
+    .submit-bottom { margin-top: auto; width: 100%; justify-content: center; }
     .status-msg { margin-top: 0.75rem; font-size: 0.85rem; color: var(--success); }
-    .err-msg { margin-top: 0.75rem; font-size: 0.85rem; color: #fda4af; }
+    .err-msg { margin-top: 0.75rem; font-size: 0.85rem; color: #ef4444; }
+    .admin-table { width: 100%; border-collapse: collapse; }
+    .admin-table th, .admin-table td { padding: 0.75rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .action-cell { display: flex; justify-content: center; align-items: center; gap: 0.45rem; white-space: nowrap; }
+    .del-btn { background: #ef4444; color: #fff; border: none; padding: 0.35rem 0.75rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+    .del-btn:hover { background: #dc2626; }
+    .file-btn {
+      background: #e2e8f0;
+      color: #1e293b;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .file-btn:hover { background: #cbd5e1; }
   </style>
 </head>
 <body>
-  <nav>
-    <div class="brand">MPT <span>ADMIN PANEL</span></div>
-    <div class="nav-actions">
-      <a href="index.html" style="text-decoration:none;"><button class="secondary">← Paparan 3D</button></a>
-      <button id="btn-logout" class="secondary hidden">Log Keluar</button>
+  <nav class="admin-topbar">
+    <a href="index.html" style="text-decoration:none;"><button type="button" class="secondary">← Paparan 3D</button></a>
+    <div class="admin-brand">MPT <span style="color:var(--primary);">ADMIN PANEL</span></div>
+    <div style="display:flex; gap:0.6rem; align-items:center;">
+    <button type="button" id="theme-toggle" class="theme-toggle-btn" onclick="window.toggleTheme()">🌙 Dark Mode</button>
+    <button type="button" id="btn-logout" class="secondary hidden">Log Keluar</button>
     </div>
-    <div class="nav-actions">
-      <a href="admin.html" style="text-decoration:none;"><button class="secondary">🔐 Admin</button></a>
-    </div>
+    <button type="button" id="btn-logout" class="secondary hidden">Log Keluar</button>
   </nav>
-  
 
   <!-- SKRIN LOG MASUK -->
   <div id="login-view" class="login-box glass-card">
@@ -49,25 +80,17 @@
 
   <!-- DASHBOARD ADMIN -->
   <div id="admin-view" class="admin-wrap hidden">
-    <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
-      <div>
-        <h2>Pengurusan Data Firebase (Live)</h2>
-        <p style="color:var(--muted); font-size:0.9rem;">Sebarang perubahan di sini akan terus dikemas kini di laman utama 3D.</p>
-      </div>
-      <div style="display:flex; gap:0.7rem; flex-wrap:wrap;">
-        <label class="file-btn" for="excel-upload">📂 Import Excel ke Firebase</label>
-        <input type="file" id="excel-upload" accept=".xlsx, .xls" hidden />
-      </div>
-    </div>
-
     <div class="grid-2">
       <!-- BORANG TAMBAH / KEMAS KINI PEGAWAI -->
-      <div class="glass-card">
+      <div class="glass-card admin-card">
         <h3 style="margin-bottom:1rem; color:var(--accent);">👤 Tambah / Ubah Maklumat Pegawai</h3>
-        <form id="staff-form">
+        <form id="staff-form" class="admin-form">
           <div class="form-group">
             <label>ID Unik Pegawai (Cth: YDP, ASLINDA, INTAN)</label>
             <input type="text" id="staff-id" placeholder="Tanpa ruang kosong" required />
+          </div>
+          <div class="form-group">
+            <label>No. Kad Pengenalan</label>
             <input type="text" id="staff-ic" placeholder="No. IC (Cth: 850101061234)" />
           </div>
           <div class="form-group">
@@ -86,15 +109,15 @@
             <label>Jumlah Jam Terkumpul</label>
             <input type="number" id="staff-jam" value="0" min="0" required />
           </div>
-          <button type="submit" style="width:100%; justify-content:center;">Simpan / Kemas Kini Pegawai</button>
+          <button type="submit" class="submit-bottom">Simpan / Kemas Kini Pegawai</button>
           <div id="staff-msg" class="status-msg"></div>
         </form>
       </div>
 
       <!-- BORANG TAMBAH KURSUS -->
-      <div class="glass-card">
+      <div class="glass-card admin-card">
         <h3 style="margin-bottom:1rem; color:var(--accent);">📚 Tambah Rekod Kursus</h3>
-        <form id="course-form">
+        <form id="course-form" class="admin-form">
           <div class="form-group">
             <label>Pilih Pegawai</label>
             <select id="course-staff" required></select>
@@ -117,20 +140,60 @@
           </div>
           <div class="form-group">
             <label>Jumlah Jam</label>
-            <input type="number" id="course-jam" min="1" value="3" required />
+            <input type="number" id="course-jam" min="1" value="0" required />
           </div>
-          <button type="submit" style="width:100%; justify-content:center;">Tambah Kursus</button>
+          <button type="submit" class="submit-bottom">Tambah Kursus</button>
           <div id="course-msg" class="status-msg"></div>
         </form>
       </div>
     </div>
 
+    <!-- PENGURUSAN DATA FIREBASE (LIVE) -->
+    <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
+      <div>
+        <h2>Pengurusan Data Firebase (Live)</h2>
+        <p style="color:var(--muted); font-size:0.9rem;">Sebarang perubahan di sini akan terus dikemas kini di laman utama 3D.</p>
+      </div>
+      <div style="display:flex; gap:0.7rem; flex-wrap:wrap;">
+        <label class="file-btn" for="excel-upload">📂 Import Excel ke Firebase</label>
+        <input type="file" id="excel-upload" accept=".xlsx, .xls" hidden />
+      </div>
+    </div>
+
+    <!-- URUS SENARAI JABATAN & ANJURAN (UNTUK DROPDOWN INDEX.HTML) -->
+    <div class="grid-2">
+      <div class="glass-card admin-card">
+        <h3 style="margin-bottom:0.75rem; color:var(--accent);">🏢 Urus Senarai Jabatan</h3>
+        <form id="form-add-jabatan" style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+          <input type="text" id="new-jabatan-name" placeholder="Nama Jabatan Baharu" required />
+          <button type="submit" style="white-space:nowrap;">+ Tambah</button>
+        </form>
+        <ul id="admin-jabatan-list" style="list-style:none; padding:0; margin:0;"></ul>
+      </div>
+
+      <div class="glass-card admin-card">
+        <h3 style="margin-bottom:0.75rem; color:var(--accent);">🏛️ Urus Senarai Anjuran</h3>
+        <form id="form-add-anjuran" style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+          <input type="text" id="new-anjuran-name" placeholder="Nama Penganjur Baharu" required />
+          <button type="submit" style="white-space:nowrap;">+ Tambah</button>
+        </form>
+        <ul id="admin-anjuran-list" style="list-style:none; padding:0; margin:0;"></ul>
+      </div>
+    </div>
+
     <!-- JADUAL SENARAI PEGAWAI -->
     <div class="glass-card" style="overflow-x:auto; margin-bottom:1.5rem;">
-      <h3>Senarai Pegawai</h3>
-      <table>
+      <h3 style="margin-bottom:0.75rem;">Senarai Pegawai</h3>
+      <table class="admin-table">
         <thead>
-          <tr><th>ID</th><th>Nama</th><th>Jawatan</th><th>Jabatan</th><th>Jam</th><th>Tindakan</th></tr>
+          <tr>
+            <th>ID</th>
+            <th>Nama</th>
+            <th>Jawatan</th>
+            <th>Jabatan</th>
+            <th style="text-align:center; width:90px;">Jam</th>
+            <th style="text-align:center; width:170px;">Tindakan</th>
+          </tr>
         </thead>
         <tbody id="admin-staff-tbody"></tbody>
       </table>
@@ -139,5 +202,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script type="module" src="admin.js"></script>
+  <script src="theme.js"></script>
 </body>
 </html>

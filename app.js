@@ -277,3 +277,109 @@ if (courseForm) {
     }
   });
 }
+
+// 8. Fungsi Jana Laporan Rasmi (Cetak / PDF)
+window.printStaffReport = function () {
+  const filterEl = document.getElementById('filter-staff');
+  const monthEl = document.getElementById('filter-month-picker'); // YYYY-MM
+  const dateEl = document.getElementById('filter-date-picker');   // YYYY-MM-DD
+  const tbody = document.getElementById('rpt-tbody');
+  if (!tbody) {
+    alert('Templat laporan tidak ditemui.');
+    return;
+  }
+
+  const selectedId = filterEl ? filterEl.value : 'ALL';
+  const selectedMonth = monthEl ? monthEl.value : '';
+  const selectedDate = dateEl ? dateEl.value : '';
+  const q = window.quickSearchTerm || '';
+
+  const staffMap = {};
+  (window.staffData || []).forEach(s => { staffMap[s.id] = s; });
+
+  // Isi maklumat kepala laporan
+  if (selectedId === 'ALL') {
+    document.getElementById('rpt-nama').textContent = 'SEMUA PEGAWAI (RINGKASAN JABATAN)';
+    document.getElementById('rpt-jawatan').textContent = '-';
+    document.getElementById('rpt-jabatan').textContent = 'JABATAN KHIDMAT PENGURUSAN';
+  } else {
+    const s = staffMap[selectedId];
+    document.getElementById('rpt-nama').textContent = s ? s.nama : selectedId;
+    document.getElementById('rpt-jawatan').textContent = s ? (s.jawatan || '-') : '-';
+    document.getElementById('rpt-jabatan').textContent = s ? (s.jabatan || 'JABATAN KHIDMAT PENGURUSAN') : 'JABATAN KHIDMAT PENGURUSAN';
+  }
+
+  // Label tempoh pada tarikh cetakan
+  let periodLabel = 'SEMUA TARIKH';
+  if (selectedDate) {
+    periodLabel = `TARIKH ${formatToDisplayDate(selectedDate)}`;
+  } else if (selectedMonth) {
+    const [y, m] = selectedMonth.split('-');
+    periodLabel = `BULAN ${m}/${y}`;
+  }
+  document.getElementById('rpt-tarikh').textContent = `${new Date().toLocaleDateString('ms-MY')} (${periodLabel})`;
+
+  // Tapis rekod kursus sama seperti jadual
+  let rows = coursesData.filter(c => {
+    const s = staffMap[c.staffId] || {};
+    const namaPegawai = (s.nama || c.staffId || '').toUpperCase();
+    const icPegawai = (s.ic || c.ic || '').toUpperCase();
+
+    const matchStaff = selectedId === 'ALL' || c.staffId === selectedId;
+    const matchSearch = !q || namaPegawai.includes(q) || icPegawai.includes(q);
+
+    let matchMonth = true;
+    if (selectedMonth) {
+      const [y, m] = selectedMonth.split('-');
+      matchMonth = String(c.tarikh || '').includes(`.${m}.${y}`) || String(c.tarikh || '').startsWith(selectedMonth);
+    }
+
+    let matchDate = true;
+    if (selectedDate) {
+      const disp = formatToDisplayDate(selectedDate);
+      matchDate = String(c.tarikh || '').includes(disp) || c.tarikh === selectedDate;
+    }
+
+    return matchStaff && matchSearch && matchMonth && matchDate;
+  });
+
+  // Sorting: Nama Pegawai (A-Z), kemudian Turutan Tarikh
+  rows.sort((a, b) => {
+    const namaA = (staffMap[a.staffId]?.nama || a.staffId || '');
+    const namaB = (staffMap[b.staffId]?.nama || b.staffId || '');
+    const cmpName = namaA.localeCompare(namaB, 'ms');
+    if (cmpName !== 0) return cmpName;
+    return parseSortableDate(a.tarikh) - parseSortableDate(b.tarikh);
+  });
+
+  tbody.innerHTML = '';
+  let totalJam = 0;
+
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Tiada rekod kursus ditemui untuk pilihan ini.</td></tr>';
+  } else {
+    rows.forEach((c, i) => {
+      const jam = Number(c.jam) || 0;
+      totalJam += jam;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="text-align:center;">${i + 1}</td>
+        <td>${c.tajuk || '-'}</td>
+        <td>${c.anjuran || '-'}</td>
+        <td style="text-align:center;">${c.tarikh || '-'}</td>
+        <td>${c.tempat || '-'}</td>
+        <td style="text-align:center;">${jam}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  const totalRow = document.createElement('tr');
+  totalRow.innerHTML = `
+    <td colspan="5" class="rpt-total">JUMLAH JAM TERKUMPUL (${periodLabel})</td>
+    <td style="text-align:center; font-weight:bold;">${totalJam}</td>
+  `;
+  tbody.appendChild(totalRow);
+
+  window.print();
+};

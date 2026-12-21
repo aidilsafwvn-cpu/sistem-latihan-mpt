@@ -2,20 +2,91 @@
   --bg: #f4f7fb;
   --surface: rgba(255, 255, 255, 0.88);
   --border: #d0dbe8;
-  --text: #1e293b;       /* Kelabu gelap - sangat jelas dibaca */
+  --text: #1e293b;
   --muted: #475569;
-  --primary: #0284c7;    /* Biru korporat lembut */
+  --primary: #0284c7;
   --primary-hover: #0369a1;
-  --accent: #0ea5e9;
+  --accent: #0284c7;
   --success: #059669;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 body {
   background: var(--bg);
   color: var(--text);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 16px; /* Lebih besar & selesa untuk mata */
+  font-size: 16px;
   line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* Latar belakang 3D memenuhi seluruh skrin */
+#bg-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: auto;
+}
+
+#scroll-container {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+section {
+  margin-bottom: 4rem;
+}
+
+.hero {
+  padding: 2.5rem 0 2rem;
+  max-width: 780px;
+}
+
+.badge {
+  display: inline-block;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.hero h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.2;
+  color: #0f172a;
+  margin-bottom: 1rem;
+}
+
+.hero p {
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+  font-size: 1.05rem;
+}
+
+.section-title {
+  font-size: 1.6rem;
+  color: #0f172a;
+  margin-bottom: 0.35rem;
+}
+
+.section-sub {
+  color: var(--muted);
+  margin-bottom: 1.5rem;
 }
 
 .glass-card {
@@ -24,6 +95,90 @@ body {
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
   border-radius: 16px;
   backdrop-filter: blur(10px);
+  padding: 1.35rem;
+}
+
+/* Grid Kad KPI (4 kolum di desktop) */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.kpi-value {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1.2;
+}
+
+.kpi-label {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin-top: 0.25rem;
+}
+
+/* Grid Kad Pegawai */
+.staff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.staff-card {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.staff-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(2, 132, 199, 0.12);
+}
+
+.staff-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.staff-name {
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 0.98rem;
+}
+
+.staff-role {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Susunan 2 kolum: Borang kiri, Jadual kanan */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+.form-group {
+  margin-bottom: 0.95rem;
+}
+
+.form-group label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.92rem;
+  margin-bottom: 0.35rem;
+  color: #1e293b;
 }
 
 input, select {
@@ -31,10 +186,9 @@ input, select {
   color: var(--text);
   border: 1.5px solid #cbd5e1;
   border-radius: 10px;
-  padding: 12px 14px;
-  font-size: 1rem;
+  padding: 10px 12px;
+  font-size: 0.98rem;
   width: 100%;
-  box-sizing: border-box;
 }
 
 input:focus, select:focus {
@@ -48,10 +202,13 @@ button {
   color: #ffffff;
   border: none;
   border-radius: 10px;
-  padding: 12px 20px;
-  font-size: 1rem;
+  padding: 11px 18px;
+  font-size: 0.96rem;
   font-weight: 600;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 button:hover {
@@ -63,12 +220,18 @@ button.secondary {
   color: #1e293b;
 }
 
+button.secondary:hover {
+  background: #cbd5e1;
+}
+
 .hours-pill {
   background: #e0f2fe;
   color: #0369a1;
-  padding: 4px 12px;
+  padding: 4px 11px;
   border-radius: 999px;
   font-weight: 700;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .progress-bar {
@@ -82,108 +245,262 @@ button.secondary {
   background: linear-gradient(90deg, #38bdf8, #0284c7);
   height: 100%;
 }
-@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } }
 
-.form-group { margin-bottom: 0.85rem; }
-label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.3rem; }
-input, select {
+table {
   width: 100%;
-  padding: 0.65rem 0.8rem;
-  border-radius: 10px;
-  border: 1px solid var(--glass-border);
-  background: rgba(9, 13, 34, 0.85);
-  color: var(--text);
-  font-size: 0.9rem;
-}
-table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.88rem; }
-th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
-th { color: var(--accent); font-weight: 600; }
-.del-btn {
-  background: rgba(244, 63, 94, 0.2);
-  color: #fda4af;
-  border: 1px solid rgba(244, 63, 94, 0.4);
-  padding: 0.3rem 0.6rem;
-  font-size: 0.78rem;
+  border-collapse: collapse;
+  margin-top: 0.5rem;
 }
 
-/* === GAYA LAPORAN CETAK / PDF RASMI === */
+th, td {
+  text-align: left;
+  padding: 0.75rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.92rem;
+}
+
+th {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+/* Sembunyikan laporan rasmi ketika paparan skrin biasa */
 #print-report {
   display: none;
 }
 
+/* Tetapan Cetak / PDF */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 15mm;
-  }
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
-    overflow: visible !important;
-  }
-  #bg-canvas, nav, main, .admin-wrap, .login-box, button {
-    display: none !important;
-  }
-  #print-report {
-    display: block !important;
-    font-family: Arial, sans-serif;
-    color: #000;
-    width: 100%;
-  }
-  .rpt-header {
-    text-align: center;
-    border-bottom: 2px solid #000;
-    padding-bottom: 8px;
-    margin-bottom: 16px;
-  }
-  .rpt-header h2 {
-    font-size: 14pt;
-    margin: 0 0 4px 0;
-    text-transform: uppercase;
-  }
-  .rpt-header p {
-    font-size: 10pt;
     margin: 0;
   }
-  .rpt-meta {
-    width: 100%;
-    margin-bottom: 14px;
-    font-size: 10pt;
-    border-collapse: collapse;
+
+  #bg-canvas, #scroll-container {
+    display: none !important;
   }
-  .rpt-meta td {
-    padding: 3px 6px;
-    border: none;
-    color: #000;
+
+  #print-report {
+    display: block !important;
+    padding: 15mm;
+    background: #ffffff;
+    color: #000000;
   }
-  .rpt-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 9pt;
-  }
-  .rpt-table th, .rpt-table td {
-    border: 1px solid #000 !important;
-    padding: 6px 8px;
-    color: #000 !important;
-    text-align: left;
-    vertical-align: top;
-  }
-  .rpt-table th {
-    background: #e2e8f0 !important;
-    font-weight: bold;
+
+  .rpt-header {
     text-align: center;
+    margin-bottom: 1.5rem;
+    border-bottom: 2px solid #000;
+    padding-bottom: 0.75rem;
   }
+
+  .rpt-meta td {
+    border: none;
+    padding: 4px 6px;
+  }
+
+  .rpt-table th, .rpt-table td {
+    border: 1px solid #333;
+    padding: 6px;
+    font-size: 0.88rem;
+  }
+
   .rpt-total {
+    text-align: right;
     font-weight: bold;
-    text-align: right !important;
   }
+
   .rpt-sign {
-    margin-top: 32px;
     display: flex;
     justify-content: space-between;
-    font-size: 9.5pt;
+    margin-top: 3rem;
   }
-  .rpt-sign div {
-    width: 45%;
+}
+
+/* ===== KEMASAN KHUSUS PANEL ADMIN ===== */
+.hidden {
+  display: none !important;
+}
+
+.admin-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 1200px;
+  margin: 0 auto 1.5rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-brand {
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: 0.5px;
+}
+
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #e2e8f0;
+  color: #1e293b;
+  text-decoration: none;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: background 0.15s ease;
+}
+
+.secondary-btn:hover {
+  background: #cbd5e1;
+}
+
+/* Dua kad borang sama tinggi & selari */
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+@media (max-width: 860px) {
+  .admin-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.submit-bottom {
+  margin-top: auto;
+  width: 100%;
+  justify-content: center;
+}
+
+/* Kemaskan garisan jadual & kolum Jam + Tindakan */
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 0.75rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.action-cell {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.del-btn {
+  background: #ef4444;
+  color: #ffffff;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  border-radius: 8px;
+}
+
+.del-btn:hover {
+  background: #dc2626;
+}
+
+/* ===== TEMA DARK MODE ===== */
+body.dark-mode {
+  --bg: #0b1120;
+  --surface: rgba(15, 23, 42, 0.88);
+  --border: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --primary: #38bdf8;
+  --primary-hover: #0ea5e9;
+  --accent: #38bdf8;
+  --success: #34d399;
+}
+
+body.dark-mode .hero h1,
+body.dark-mode .section-title,
+body.dark-mode .staff-name,
+body.dark-mode .form-group label,
+body.dark-mode th,
+body.dark-mode .admin-brand {
+  color: #f8fafc;
+}
+
+body.dark-mode input,
+body.dark-mode select {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+body.dark-mode th {
+  background: #1e293b;
+}
+
+body.dark-mode button.secondary,
+body.dark-mode .file-btn {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+body.dark-mode button.secondary:hover,
+body.dark-mode .file-btn:hover {
+  background: #334155;
+}
+
+body.dark-mode .badge,
+body.dark-mode .hours-pill {
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+/* Butang togol terapung di index.html */
+.theme-toggle-btn {
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+}
+
+.theme-toggle-btn:hover {
+  background: var(--border);
+}
+
+.floating-theme-toggle {
+  position: fixed;
+  top: 1rem;
+  right: 1.25rem;
+  z-index: 50;
+}
+
+@media print {
+  .theme-toggle-btn,
+  .floating-theme-toggle {
+    display: none !important;
   }
 }

@@ -10,6 +10,10 @@
 
   <canvas id="bg-canvas"></canvas>
 
+    <button id="theme-toggle" class="theme-toggle-btn floating-theme-toggle" onclick="window.toggleTheme()">
+    🌙 Dark Mode
+    </button>
+
   <main id="scroll-container">
     <section>
       <div class="hero">
@@ -54,7 +58,7 @@
 
       <div class="workspace">
         <div class="glass-card">
-          <h3 style="margin-bottom:1rem; color:var(--primary);">+ Tambah Kursus Baharu / Cari Rekod</h3>
+          <h3 style="margin-bottom:1rem; color:var(--primary);">+ Cari Rekod / Tambah Kursus Baharu</h3>
 
           <!-- Carian Pantas Nama / No. IC -->
           <div style="margin-bottom:1.25rem; padding:0.9rem; background:#e0f2fe; border-radius:12px;">
@@ -64,7 +68,7 @@
 
           <form id="course-form">
             <div class="form-group">
-              <label for="form-staff">Nama Pegawai (Susunan A–Z / Cari No. IC)</label>
+              <label for="form-staff">Nama Pegawai</label>
               <input
                 type="text"
                 id="form-staff"
@@ -89,8 +93,8 @@
             </div>
 
             <div class="form-group">
-              <label for="form-tajuk">Nama Kursus / Bengkel / Taklimat</label>
-              <input type="text" id="form-tajuk" placeholder="Cth: Bengkel Pengurusan Rekod" required />
+              <label for="form-tajuk">Nama Kursus / Taklimat / Bengkel</label>
+              <input type="text" id="form-tajuk" placeholder="Cth: Kursus Pengurusan Rekod" required />
             </div>
 
             <div class="form-group">
@@ -112,10 +116,10 @@
 
             <div class="form-group">
               <label for="form-jam">Jumlah Jam</label>
-              <input type="number" id="form-jam" min="1" max="100" value="3" required />
+              <input type="number" id="form-jam" min="1" max="100" value="0" required />
             </div>
 
-            <button type="submit" style="width:100%; justify-content:center;">Simpan Rekod</button>
+            <button type="submit" style="width:100%; justify-content:center;">Cari Rekod / Simpan Rekod</button>
           </form>
         </div>
 
@@ -199,5 +203,6 @@
       </div>
     </div>
   </div>
+  <script src="theme.js"></script>
 </body>
 </html>
