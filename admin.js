@@ -10,6 +10,13 @@ const btnLogout = document.getElementById('btn-logout');
 
 let localStaff = [];
 
+// Helper keselamatan elak XSS
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
+
 // Kawalan Akses Auth
 onAuthStateChanged(auth, (user) => {
   if (user) {
@@ -29,13 +36,13 @@ onAuthStateChanged(auth, (user) => {
 // Log Masuk
 document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = document.getElementById('login-email').value;
+  const email = document.getElementById('login-email').value.trim();
   const pass = document.getElementById('login-password').value;
   try {
     await signInWithEmailAndPassword(auth, email, pass);
     document.getElementById('login-error').textContent = '';
   } catch (err) {
-    document.getElementById('login-error').textContent = 'Ralat log masuk: ' + err.message;
+    document.getElementById('login-error').textContent = 'Ralat log masuk: Emel atau kata laluan tidak sah.';
   }
 });
 
@@ -55,21 +62,24 @@ function listenStaff() {
 
     localStaff.forEach((s) => {
       if (select) {
-        select.innerHTML += `<option value="${s.id}">${s.nama} ${s.ic ? '[' + s.ic + ']' : ''}</option>`;
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${s.nama} ${s.ic ? '[' + s.ic + ']' : ''}`;
+        select.appendChild(opt);
       }
 
       if (tbody) {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><strong>${s.id}</strong></td>
-          <td>${s.nama || '-'}<br><small style="color:var(--muted);">${s.ic || ''}</small></td>
-          <td>${s.jawatan || '-'}</td>
-          <td>${s.jabatan || '-'}</td>
-          <td style="text-align:center;"><span class="hours-pill">${s.jam || 0}j</span></td>
+          <td><strong>${esc(s.id)}</strong></td>
+          <td>${esc(s.nama || '-')}<br><small style="color:var(--muted);">${esc(s.ic || '')}</small></td>
+          <td>${esc(s.jawatan || '-')}</td>
+          <td>${esc(s.jabatan || '-')}</td>
+          <td style="text-align:center;"><span class="hours-pill">${Number(s.jam) || 0}j</span></td>
           <td>
             <div class="action-cell">
-              <button type="button" class="secondary" style="padding:0.35rem 0.75rem; font-size:0.85rem;" onclick="window.editStaff('${s.id}')">Ubah</button>
-              <button type="button" class="del-btn" onclick="window.removeStaff('${s.id}')">Padam</button>
+              <button type="button" class="secondary" style="padding:0.35rem 0.75rem; font-size:0.85rem;" onclick="window.editStaff('${esc(s.id)}')">Ubah</button>
+              <button type="button" class="del-btn" onclick="window.removeStaff('${esc(s.id)}')">Padam</button>
             </div>
           </td>
         `;
@@ -79,7 +89,7 @@ function listenStaff() {
   });
 }
 
-// 2. Dengar & Urus Senarai Jabatan (untuk dropdown index.html)
+// 2. Dengar & Urus Senarai Jabatan
 function listenJabatan() {
   const listEl = document.getElementById('admin-jabatan-list');
   if (!listEl) return;
@@ -99,8 +109,8 @@ function listenJabatan() {
       const li = document.createElement('li');
       li.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid var(--border);';
       li.innerHTML = `
-        <span>${item.nama}</span>
-        <button class="del-btn" style="padding:0.2rem 0.5rem; font-size:0.75rem;" onclick="window.removeJabatan('${item.id}')">Padam</button>
+        <span>${esc(item.nama)}</span>
+        <button class="del-btn" style="padding:0.2rem 0.5rem; font-size:0.75rem;" onclick="window.removeJabatan('${esc(item.id)}')">Padam</button>
       `;
       listEl.appendChild(li);
     });
@@ -115,13 +125,13 @@ window.removeJabatan = async (id) => {
 document.getElementById('form-add-jabatan')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const input = document.getElementById('new-jabatan-name');
-  const nama = input.value.trim().toUpperCase();
+  const nama = input.value.trim().toUpperCase().slice(0, 120);
   if (!nama) return;
   await addDoc(collection(db, 'senarai_jabatan'), { nama });
   input.value = '';
 });
 
-// 3. Dengar & Urus Senarai Anjuran (untuk dropdown index.html)
+// 3. Dengar & Urus Senarai Anjuran
 function listenAnjuran() {
   const listEl = document.getElementById('admin-anjuran-list');
   if (!listEl) return;
@@ -141,8 +151,8 @@ function listenAnjuran() {
       const li = document.createElement('li');
       li.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid var(--border);';
       li.innerHTML = `
-        <span>${item.nama}</span>
-        <button class="del-btn" style="padding:0.2rem 0.5rem; font-size:0.75rem;" onclick="window.removeAnjuran('${item.id}')">Padam</button>
+        <span>${esc(item.nama)}</span>
+        <button class="del-btn" style="padding:0.2rem 0.5rem; font-size:0.75rem;" onclick="window.removeAnjuran('${esc(item.id)}')">Padam</button>
       `;
       listEl.appendChild(li);
     });
@@ -157,7 +167,7 @@ window.removeAnjuran = async (id) => {
 document.getElementById('form-add-anjuran')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const input = document.getElementById('new-anjuran-name');
-  const nama = input.value.trim().toUpperCase();
+  const nama = input.value.trim().toUpperCase().slice(0, 120);
   if (!nama) return;
   await addDoc(collection(db, 'senarai_anjuran'), { nama });
   input.value = '';
@@ -185,15 +195,15 @@ window.removeStaff = async (id) => {
 // Simpan / Kemas Kini Pegawai
 document.getElementById('staff-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const id = document.getElementById('staff-id').value.trim().toUpperCase().replace(/\s+/g, '_');
+  const id = document.getElementById('staff-id').value.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_');
   const icEl = document.getElementById('staff-ic');
   const data = {
     nama: document.getElementById('staff-nama').value.trim().toUpperCase(),
     jawatan: document.getElementById('staff-jawatan').value.trim().toUpperCase(),
     jabatan: document.getElementById('staff-jabatan').value.trim().toUpperCase(),
-    jam: Number(document.getElementById('staff-jam').value) || 0
+    jam: Math.max(0, Number(document.getElementById('staff-jam').value) || 0)
   };
-  if (icEl) data.ic = icEl.value.trim();
+  if (icEl) data.ic = icEl.value.trim().replace(/[^0-9]/g, '');
 
   await setDoc(doc(db, 'kakitangan', id), data, { merge: true });
   document.getElementById('staff-msg').textContent = `Maklumat ${id} berjaya disimpan ke Firebase!`;
@@ -204,13 +214,13 @@ document.getElementById('staff-form').addEventListener('submit', async (e) => {
 document.getElementById('course-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const staffId = document.getElementById('course-staff').value;
-  const jam = Number(document.getElementById('course-jam').value) || 0;
+  const jam = Math.min(100, Math.max(1, Number(document.getElementById('course-jam').value) || 0));
   await addDoc(collection(db, 'rekod_kursus'), {
     staffId,
-    tajuk: document.getElementById('course-tajuk').value.trim(),
-    anjuran: document.getElementById('course-anjuran').value.trim(),
+    tajuk: document.getElementById('course-tajuk').value.trim().slice(0, 200),
+    anjuran: document.getElementById('course-anjuran').value.trim().slice(0, 120),
     tarikh: document.getElementById('course-tarikh').value.trim(),
-    tempat: document.getElementById('course-tempat').value.trim(),
+    tempat: document.getElementById('course-tempat').value.trim().slice(0, 150),
     jam
   });
   const s = localStaff.find(x => x.id === staffId);
@@ -233,7 +243,7 @@ document.getElementById('excel-upload')?.addEventListener('change', (e) => {
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1 });
       if (rows.length < 7) continue;
 
-      const id = sheetName.trim().toUpperCase().replace(/\s+/g, '_');
+      const id = sheetName.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_');
       const nama = (rows[1] && rows[1][3]) ? String(rows[1][3]).trim() : id;
       const jawatan = (rows[2] && rows[2][3]) ? String(rows[2][3]).trim() : '-';
       const jabatan = (rows[3] && rows[3][3]) ? String(rows[3][3]).trim() : 'KHIDMAT PENGURUSAN';

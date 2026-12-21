@@ -5,6 +5,21 @@ let coursesData = [];
 let jabatanList = [];
 let anjuranList = [];
 
+// ===== HELPER KESELAMATAN =====
+// Elak serangan XSS bila memaparkan data dari Firestore ke innerHTML
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
+
+// Sorokkan sebahagian No. IC pada paparan awam (hanya papar 4 digit terakhir)
+function maskIC(ic) {
+  const clean = String(ic || '').replace(/\s+/g, '');
+  if (clean.length < 4) return '';
+  return '••••••••' + clean.slice(-4);
+}
+
 // 1. Tarik data kakitangan (Sorting A-Z)
 onSnapshot(collection(db, 'kakitangan'), (snap) => {
   window.staffData = snap.docs
@@ -31,7 +46,12 @@ onSnapshot(collection(db, 'senarai_jabatan'), (snap) => {
   const sel = document.getElementById('form-jabatan');
   if (sel) {
     sel.innerHTML = '<option value="">-- Pilih Nama Jabatan --</option>';
-    jabatanList.forEach(j => sel.innerHTML += `<option value="${j}">${j}</option>`);
+    jabatanList.forEach(j => {
+      const opt = document.createElement('option');
+      opt.value = j;
+      opt.textContent = j;
+      sel.appendChild(opt);
+    });
   }
 });
 
@@ -44,7 +64,12 @@ onSnapshot(collection(db, 'senarai_anjuran'), (snap) => {
   const sel = document.getElementById('form-anjuran');
   if (sel) {
     sel.innerHTML = '<option value="">-- Pilih Penganjur --</option>';
-    anjuranList.forEach(a => sel.innerHTML += `<option value="${a}">${a}</option>`);
+    anjuranList.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a;
+      opt.textContent = a;
+      sel.appendChild(opt);
+    });
   }
 });
 
@@ -57,11 +82,9 @@ function formatToDisplayDate(isoDate) {
 
 function parseSortableDate(tarikhStr) {
   if (!tarikhStr) return 0;
-  // Sokong format YYYY-MM-DD
   if (/^\d{4}-\d{2}-\d{2}$/.test(tarikhStr)) {
     return new Date(tarikhStr).getTime();
   }
-  // Sokong format DD.MM.YYYY atau 08-10.10.2026
   const match = String(tarikhStr).match(/(\d{2})\.(\d{2})\.(\d{4})/);
   if (match) {
     return new Date(`${match[3]}-${match[2]}-${match[1]}`).getTime();
@@ -69,7 +92,7 @@ function parseSortableDate(tarikhStr) {
   return 0;
 }
 
-// 5. Kemas kini KPI, Datalist (A-Z + IC), Dropdown & Kad
+// 5. Kemas kini KPI, Datalist (A-Z + IC tersembunyi), Dropdown & Kad
 function refreshUI() {
   const list = window.staffData || [];
   const totalHours = list.reduce((acc, s) => acc + (Number(s.jam) || 0), 0);
@@ -85,30 +108,34 @@ function refreshUI() {
   if (kpiHours) kpiHours.textContent = totalHours + ' Jam';
   if (kpiTarget) kpiTarget.textContent = list.length ? Math.round((achieved / list.length) * 100) + '%' : '0%';
 
-  // Dropdown filter pegawai (A-Z)
+  // Dropdown filter pegawai (A-Z, IC disorok)
   const filterSelect = document.getElementById('filter-staff');
   if (filterSelect) {
     const prevVal = filterSelect.value || 'ALL';
     filterSelect.innerHTML = `<option value="ALL">Semua Pegawai (${list.length} Orang)</option>`;
     list.forEach(s => {
-      filterSelect.innerHTML += `<option value="${s.id}">${s.nama} ${s.ic ? `[${s.ic}]` : ''} (${s.jam || 0} Jam)</option>`;
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      const icMasked = s.ic ? ` [${maskIC(s.ic)}]` : '';
+      opt.textContent = `${s.nama}${icMasked} (${s.jam || 0} Jam)`;
+      filterSelect.appendChild(opt);
     });
     if ([...filterSelect.options].some(o => o.value === prevVal)) filterSelect.value = prevVal;
   }
 
-  // Datalist Nama Pegawai (A-Z & menyokong carian No. IC)
+  // Datalist Nama Pegawai (A-Z, IC disorok pada label)
   const staffList = document.getElementById('staff-list');
   if (staffList) {
     staffList.innerHTML = '';
     list.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.nama || s.id;
-      if (s.ic) opt.label = `No. IC: ${s.ic}`;
+      if (s.ic) opt.label = `No. IC: ${maskIC(s.ic)}`;
       staffList.appendChild(opt);
     });
   }
 
-  // Kad prestasi pegawai (A-Z)
+  // Kad prestasi pegawai (A-Z, selamat XSS & IC disorok)
   const grid = document.getElementById('staff-grid');
   if (grid) {
     grid.innerHTML = '';
@@ -120,8 +147,8 @@ function refreshUI() {
       card.innerHTML = `
         <div class="staff-header">
           <div>
-            <div class="staff-name">${s.nama}</div>
-            <div class="staff-role">${s.jawatan || '-'} ${s.ic ? '• ' + s.ic : ''}</div>
+            <div class="staff-name">${esc(s.nama)}</div>
+            <div class="staff-role">${esc(s.jawatan || '-')} ${s.ic ? '• ' + esc(maskIC(s.ic)) : ''}</div>
           </div>
           <span class="hours-pill">${jam} Jam</span>
         </div>
@@ -140,7 +167,7 @@ function refreshUI() {
   window.renderTable();
 }
 
-// Fungsi Carian Pantas Nama / No. IC
+// Fungsi Carian Pantas Nama / No. IC (boleh cari guna IC penuh walaupun paparan disorok)
 window.handleQuickSearch = function (keyword) {
   window.quickSearchTerm = (keyword || '').trim().toUpperCase();
   window.renderTable();
@@ -149,8 +176,8 @@ window.handleQuickSearch = function (keyword) {
 // 6. Papar Jadual Rekod Kursus (Sorting Nama A-Z & Turutan Tarikh)
 window.renderTable = function () {
   const filterEl = document.getElementById('filter-staff');
-  const monthEl = document.getElementById('filter-month-picker'); // YYYY-MM
-  const dateEl = document.getElementById('filter-date-picker');   // YYYY-MM-DD
+  const monthEl = document.getElementById('filter-month-picker');
+  const dateEl = document.getElementById('filter-date-picker');
   const tbody = document.getElementById('course-tbody');
   if (!tbody) return;
 
@@ -170,14 +197,12 @@ window.renderTable = function () {
     const matchStaff = selectedStaff === 'ALL' || c.staffId === selectedStaff;
     const matchSearch = !q || namaPegawai.includes(q) || icPegawai.includes(q);
 
-    // Tapis bulan/tahun (YYYY-MM)
     let matchMonth = true;
     if (selectedMonth) {
       const [y, m] = selectedMonth.split('-');
       matchMonth = String(c.tarikh || '').includes(`.${m}.${y}`) || String(c.tarikh || '').startsWith(selectedMonth);
     }
 
-    // Tapis tarikh spesifik (YYYY-MM-DD)
     let matchDate = true;
     if (selectedDate) {
       const disp = formatToDisplayDate(selectedDate);
@@ -187,7 +212,6 @@ window.renderTable = function () {
     return matchStaff && matchSearch && matchMonth && matchDate;
   });
 
-  // Sorting: Nama Pegawai (A-Z), kemudian Turutan Tarikh (lama ke baharu)
   filtered.sort((a, b) => {
     const namaA = (staffMap[a.staffId]?.nama || a.staffId || '');
     const namaB = (staffMap[b.staffId]?.nama || b.staffId || '');
@@ -206,33 +230,38 @@ window.renderTable = function () {
     const namaPapar = staffMap[c.staffId]?.nama || c.staffId || '-';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><strong>${namaPapar}</strong></td>
-      <td>${c.tajuk || '-'}</td>
-      <td>${c.anjuran || '-'}</td>
-      <td>${c.tarikh || '-'}</td>
-      <td><span class="hours-pill">${c.jam || 0}j</span></td>
+      <td><strong>${esc(namaPapar)}</strong></td>
+      <td>${esc(c.tajuk || '-')}</td>
+      <td>${esc(c.anjuran || '-')}</td>
+      <td>${esc(c.tarikh || '-')}</td>
+      <td><span class="hours-pill">${Number(c.jam) || 0}j</span></td>
     `;
     tbody.appendChild(tr);
   });
 };
 
-// 7. Hantar Borang Tambah Kursus
+// 7. Hantar Borang Tambah Kursus (dengan validasi input)
 const courseForm = document.getElementById('course-form');
 if (courseForm) {
   courseForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const rawInput = document.getElementById('form-staff').value.trim().toUpperCase();
-    const ic = document.getElementById('form-ic').value.trim();
+    const ic = document.getElementById('form-ic').value.trim().replace(/[^0-9]/g, '');
     const jabatan = document.getElementById('form-jabatan').value;
-    const tajuk = document.getElementById('form-tajuk').value.trim();
+    const tajuk = document.getElementById('form-tajuk').value.trim().slice(0, 200);
     const anjuran = document.getElementById('form-anjuran').value;
     const isoDate = document.getElementById('form-tarikh').value;
     const tarikh = formatToDisplayDate(isoDate);
-    const tempat = document.getElementById('form-tempat').value.trim();
+    const tempat = document.getElementById('form-tempat').value.trim().slice(0, 150);
     const jam = Number(document.getElementById('form-jam').value) || 0;
 
-    if (!rawInput) {
-      alert('Sila taip atau pilih nama pegawai.');
+    if (!rawInput || !tajuk || !tarikh) {
+      alert('Sila lengkapkan nama pegawai, tajuk kursus, dan tarikh.');
+      return;
+    }
+
+    if (jam < 1 || jam > 100) {
+      alert('Jumlah jam mestilah di antara 1 hingga 100 jam.');
       return;
     }
 
@@ -278,11 +307,11 @@ if (courseForm) {
   });
 }
 
-// 8. Fungsi Jana Laporan Rasmi (Cetak / PDF)
+// 8. Fungsi Jana Laporan Rasmi (Cetak / PDF) - Selamat XSS
 window.printStaffReport = function () {
   const filterEl = document.getElementById('filter-staff');
-  const monthEl = document.getElementById('filter-month-picker'); // YYYY-MM
-  const dateEl = document.getElementById('filter-date-picker');   // YYYY-MM-DD
+  const monthEl = document.getElementById('filter-month-picker');
+  const dateEl = document.getElementById('filter-date-picker');
   const tbody = document.getElementById('rpt-tbody');
   if (!tbody) {
     alert('Templat laporan tidak ditemui.');
@@ -297,7 +326,6 @@ window.printStaffReport = function () {
   const staffMap = {};
   (window.staffData || []).forEach(s => { staffMap[s.id] = s; });
 
-  // Isi maklumat kepala laporan
   if (selectedId === 'ALL') {
     document.getElementById('rpt-nama').textContent = 'SEMUA PEGAWAI (RINGKASAN JABATAN)';
     document.getElementById('rpt-jawatan').textContent = '-';
@@ -309,7 +337,6 @@ window.printStaffReport = function () {
     document.getElementById('rpt-jabatan').textContent = s ? (s.jabatan || 'JABATAN KHIDMAT PENGURUSAN') : 'JABATAN KHIDMAT PENGURUSAN';
   }
 
-  // Label tempoh pada tarikh cetakan
   let periodLabel = 'SEMUA TARIKH';
   if (selectedDate) {
     periodLabel = `TARIKH ${formatToDisplayDate(selectedDate)}`;
@@ -319,7 +346,6 @@ window.printStaffReport = function () {
   }
   document.getElementById('rpt-tarikh').textContent = `${new Date().toLocaleDateString('ms-MY')} (${periodLabel})`;
 
-  // Tapis rekod kursus sama seperti jadual
   let rows = coursesData.filter(c => {
     const s = staffMap[c.staffId] || {};
     const namaPegawai = (s.nama || c.staffId || '').toUpperCase();
@@ -343,7 +369,6 @@ window.printStaffReport = function () {
     return matchStaff && matchSearch && matchMonth && matchDate;
   });
 
-  // Sorting: Nama Pegawai (A-Z), kemudian Turutan Tarikh
   rows.sort((a, b) => {
     const namaA = (staffMap[a.staffId]?.nama || a.staffId || '');
     const namaB = (staffMap[b.staffId]?.nama || b.staffId || '');
@@ -364,10 +389,10 @@ window.printStaffReport = function () {
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td style="text-align:center;">${i + 1}</td>
-        <td>${c.tajuk || '-'}</td>
-        <td>${c.anjuran || '-'}</td>
-        <td style="text-align:center;">${c.tarikh || '-'}</td>
-        <td>${c.tempat || '-'}</td>
+        <td>${esc(c.tajuk || '-')}</td>
+        <td>${esc(c.anjuran || '-')}</td>
+        <td style="text-align:center;">${esc(c.tarikh || '-')}</td>
+        <td>${esc(c.tempat || '-')}</td>
         <td style="text-align:center;">${jam}</td>
       `;
       tbody.appendChild(tr);
@@ -376,7 +401,7 @@ window.printStaffReport = function () {
 
   const totalRow = document.createElement('tr');
   totalRow.innerHTML = `
-    <td colspan="5" class="rpt-total">JUMLAH JAM TERKUMPUL (${periodLabel})</td>
+    <td colspan="5" class="rpt-total">JUMLAH JAM TERKUMPUL (${esc(periodLabel)})</td>
     <td style="text-align:center; font-weight:bold;">${totalJam}</td>
   `;
   tbody.appendChild(totalRow);
